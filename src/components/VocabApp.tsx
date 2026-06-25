@@ -1,0 +1,1019 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import type { LanguageCode, ReviewRating, StoredVocabState, ViewKey, VocabWord } from "@/types/vocab";
+import { addDaysToDateKey, isDueTodayOrEarlier, toDateKey } from "@/lib/date";
+import { applyReview, createDefaultMemoryFields } from "@/lib/review";
+import {
+  createInitialState,
+  createReviewLogItem,
+  exportState,
+  importState,
+  loadStoredState,
+  saveStoredState
+} from "@/lib/storage";
+import { importAnkiCsv, type CsvImportResult } from "@/lib/csvImport";
+import {
+  applyRecommendedCatalanVoice,
+  catalanTestSentence,
+  findRecommendedCatalanVoice,
+  findSelectedVoice,
+  getAvailableVoices,
+  isCatalanVoice,
+  loadSpeechSettings,
+  saveSpeechSettings,
+  speakText,
+  toVoiceInfo,
+  type SpeechRate,
+  type SpeechSettings,
+  defaultSpeechSettings
+} from "@/lib/speech";
+
+const navItems: Array<{ key: ViewKey; label: string; icon: string }> = [
+  { key: "review", label: "复习", icon: "◎" },
+  { key: "library", label: "词库", icon: "◇" },
+  { key: "add", label: "添加", icon: "+" },
+  { key: "stats", label: "统计", icon: "▣" },
+  { key: "settings", label: "设置", icon: "⚙" }
+];
+
+const languageNames: Record<LanguageCode, string> = {
+  ca: "加泰语",
+  "ca-ES": "加泰语",
+  "es-ES": "西班牙语"
+};
+
+const emptyForm = {
+  language: "ca" as LanguageCode,
+  word: "",
+  pronunciationHint: "",
+  zhMeaning: "",
+  example: "",
+  exampleZh: "",
+  notes: ""
+};
+
+function createBrowserId(prefix: string): string {
+  const randomId = window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${randomId}`;
+}
+
+export function VocabApp() {
+  const [state, setState] = useState<StoredVocabState>({ words: [], reviewLog: [] });
+  const [view, setView] = useState<ViewKey>("review");
+  const [isReady, setIsReady] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [search, setSearch] = useState("");
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyDue, setOnlyDue] = useState(false);
+  const [dayFilter, setDayFilter] = useState("");
+  const [themeFilter, setThemeFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
+  const [voiceWarning, setVoiceWarning] = useState("");
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(defaultSpeechSettings);
+  const [csvImportResult, setCsvImportResult] = useState<CsvImportResult | null>(null);
+  const [isImportingCsv, setIsImportingCsv] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const importInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    setState(loadStoredState());
+    setSpeechSettings(loadSpeechSettings());
+    setIsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+    saveStoredState(state);
+  }, [isReady, state]);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // PWA 注册失败不影响核心背词功能。
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+
+    const speechSynthesis = window.speechSynthesis;
+    const refreshVoices = () => {
+      const nextVoices = getAvailableVoices();
+      setVoices(nextVoices);
+      setSpeechSettings((currentSettings) => {
+        const nextSettings = applyRecommendedCatalanVoice(nextVoices, currentSettings);
+        if (nextSettings !== currentSettings) {
+          saveSpeechSettings(nextSettings);
+        }
+        return nextSettings;
+      });
+    };
+
+    refreshVoices();
+    if (typeof speechSynthesis.addEventListener === "function") {
+      speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+      return () => speechSynthesis.removeEventListener("voiceschanged", refreshVoices);
+    }
+
+    speechSynthesis.onvoiceschanged = refreshVoices;
+    return () => {
+      speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+
+    saveSpeechSettings(speechSettings);
+  }, [isReady, speechSettings]);
+
+  const today = toDateKey();
+
+  const dueWords = useMemo(() => {
+    return state.words
+      .filter((word) => isDueTodayOrEarlier(word.dueDate, today))
+      .sort((a, b) => {
+        if (a.dueDate !== b.dueDate) {
+          return a.dueDate.localeCompare(b.dueDate);
+        }
+        return a.updatedAt.localeCompare(b.updatedAt);
+      });
+  }, [state.words, today]);
+
+  const currentWord = dueWords[0];
+
+  const filteredWords = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return state.words
+      .filter((word) => {
+        const matchesFavorite = onlyFavorites ? word.isFavorite : true;
+        const matchesDue = onlyDue ? isDueTodayOrEarlier(word.dueDate, today) : true;
+        const matchesDay = dayFilter ? word.studyDay === dayFilter : true;
+        const matchesTheme = themeFilter ? word.theme === themeFilter : true;
+        const matchesTag = tagFilter ? word.tags.includes(tagFilter) : true;
+        const matchesSearch = query
+          ? [word.word, word.zhMeaning, word.esMeaning, word.enMeaning, word.example, word.notes, word.theme, word.studyDay, word.planDate, word.tags.join(" ")]
+              .join(" ")
+              .toLowerCase()
+              .includes(query)
+          : true;
+        return matchesFavorite && matchesDue && matchesDay && matchesTheme && matchesTag && matchesSearch;
+      })
+      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.word.localeCompare(b.word));
+  }, [dayFilter, onlyDue, onlyFavorites, search, state.words, tagFilter, themeFilter, today]);
+
+  const filterOptions = useMemo(() => {
+    const days = new Set<string>();
+    const themes = new Set<string>();
+    const tags = new Set<string>();
+
+    state.words.forEach((word) => {
+      if (word.studyDay) {
+        days.add(word.studyDay);
+      }
+      if (word.theme) {
+        themes.add(word.theme);
+      }
+      word.tags.forEach((tag) => tags.add(tag));
+    });
+
+    return {
+      days: Array.from(days).sort((a, b) => a.localeCompare(b)),
+      themes: Array.from(themes).sort((a, b) => a.localeCompare(b)),
+      tags: Array.from(tags).sort((a, b) => a.localeCompare(b))
+    };
+  }, [state.words]);
+
+  const todayLogs = state.reviewLog.filter((item) => item.date === today);
+  const reviewedWordCountToday = new Set(todayLogs.map((item) => item.wordId)).size;
+  const ratingCounts = todayLogs.reduce(
+    (result, item) => {
+      result[item.rating] += 1;
+      return result;
+    },
+    { known: 0, fuzzy: 0, unknown: 0 } as Record<ReviewRating, number>
+  );
+
+  function updateWord(updatedWord: VocabWord) {
+    setState((current) => ({
+      ...current,
+      words: current.words.map((word) => (word.id === updatedWord.id ? updatedWord : word))
+    }));
+  }
+
+  function handleReview(rating: ReviewRating) {
+    if (!currentWord) {
+      return;
+    }
+
+    const reviewedWord = applyReview(currentWord, rating);
+    setState((current) => ({
+      words: current.words.map((word) => (word.id === reviewedWord.id ? reviewedWord : word)),
+      reviewLog: [...current.reviewLog, createReviewLogItem(currentWord.id, rating)]
+    }));
+    setShowAnswer(false);
+  }
+
+  function toggleFavorite(word: VocabWord) {
+    updateWord({
+      ...word,
+      isFavorite: !word.isFavorite,
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  function speak(text: string, language: LanguageCode) {
+    const currentVoices = voices.length > 0 ? voices : getAvailableVoices();
+    if (currentVoices.length !== voices.length) {
+      setVoices(currentVoices);
+    }
+    const result = speakText(text, language, currentVoices, speechSettings);
+    setVoiceWarning(result.warning);
+  }
+
+  function updateSpeechSettings(nextSettings: SpeechSettings) {
+    setSpeechSettings(nextSettings);
+  }
+
+  function handleTestCatalanVoice() {
+    speak(catalanTestSentence, "ca");
+  }
+
+  async function handleCsvImport(file: File) {
+    setIsImportingCsv(true);
+    setCsvImportResult(null);
+
+    try {
+      const text = await file.text();
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      const result = importAnkiCsv(text, state.words, () => createBrowserId("csv"));
+      setState((current) => ({
+        ...current,
+        words: [...result.words, ...current.words]
+      }));
+      setCsvImportResult(result);
+      setView("library");
+    } catch {
+      setCsvImportResult({
+        words: [],
+        imported: 0,
+        skipped: 0,
+        failed: 1
+      });
+    } finally {
+      setIsImportingCsv(false);
+    }
+  }
+
+  function handleAddWord(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const trimmedWord = form.word.trim();
+    const trimmedMeaning = form.zhMeaning.trim();
+
+    if (!trimmedWord || !trimmedMeaning) {
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const newWord: VocabWord = {
+      id: createBrowserId("user"),
+      language: form.language,
+      word: trimmedWord,
+      pronunciationHint: form.pronunciationHint.trim() || "可点击发音按钮听系统朗读",
+      zhMeaning: trimmedMeaning,
+      esMeaning: "",
+      enMeaning: "",
+      example: form.example.trim(),
+      exampleZh: form.exampleZh.trim(),
+      notes: form.notes.trim(),
+      theme: "",
+      studyDay: "",
+      planDate: "",
+      tags: [],
+      ...createDefaultMemoryFields(),
+      createdAt: now,
+      updatedAt: now
+    };
+
+    setState((current) => ({
+      ...current,
+      words: [newWord, ...current.words]
+    }));
+    setForm(emptyForm);
+    setView("review");
+    setShowAnswer(false);
+  }
+
+  function resetAllData() {
+    const confirmed = window.confirm("确定要重置词库和复习记录吗？这会清空你添加的单词。");
+    if (confirmed) {
+      setState(createInitialState());
+      setShowAnswer(false);
+      setSearch("");
+      setOnlyFavorites(false);
+      setOnlyDue(false);
+      setDayFilter("");
+      setThemeFilter("");
+      setTagFilter("");
+      setView("review");
+    }
+  }
+
+  function handleImport() {
+    const raw = importInputRef.current?.value.trim();
+    if (!raw) {
+      return;
+    }
+
+    try {
+      setState(importState(raw));
+      setView("library");
+      if (importInputRef.current) {
+        importInputRef.current.value = "";
+      }
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "导入失败");
+    }
+  }
+
+  if (!isReady) {
+    return (
+      <main className="app-shell centered-shell">
+        <p className="loading-text">正在准备词库...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="top-bar">
+        <div>
+          <p className="eyebrow">加泰语 / 西班牙语</p>
+          <h1>背单词</h1>
+        </div>
+        <div className="today-pill">
+          <span>{dueWords.length}</span>
+          <small>待复习</small>
+        </div>
+      </header>
+
+      {voiceWarning ? <div className="voice-warning">{voiceWarning}</div> : null}
+
+      <section className="screen">
+        {view === "review" ? (
+          <ReviewScreen
+            word={currentWord}
+            dueCount={dueWords.length}
+            showAnswer={showAnswer}
+            onShowAnswer={() => setShowAnswer(true)}
+            onSpeak={speak}
+            onReview={handleReview}
+            onGoLibrary={() => setView("library")}
+            onToggleFavorite={toggleFavorite}
+          />
+        ) : null}
+
+        {view === "library" ? (
+          <LibraryScreen
+            words={filteredWords}
+            search={search}
+            onlyFavorites={onlyFavorites}
+            onlyDue={onlyDue}
+            dayFilter={dayFilter}
+            themeFilter={themeFilter}
+            tagFilter={tagFilter}
+            filterOptions={filterOptions}
+            csvImportResult={csvImportResult}
+            isImportingCsv={isImportingCsv}
+            onSearch={setSearch}
+            onToggleOnlyFavorites={() => setOnlyFavorites((value) => !value)}
+            onToggleOnlyDue={() => setOnlyDue((value) => !value)}
+            onDayFilter={setDayFilter}
+            onThemeFilter={setThemeFilter}
+            onTagFilter={setTagFilter}
+            onCsvImport={handleCsvImport}
+            onSpeak={speak}
+            onToggleFavorite={toggleFavorite}
+          />
+        ) : null}
+
+        {view === "add" ? (
+          <AddScreen form={form} onChange={setForm} onSubmit={handleAddWord} />
+        ) : null}
+
+        {view === "stats" ? (
+          <StatsScreen
+            totalWords={state.words.length}
+            dueCount={dueWords.length}
+            reviewedWordCountToday={reviewedWordCountToday}
+            ratingCounts={ratingCounts}
+            favoriteCount={state.words.filter((word) => word.isFavorite).length}
+          />
+        ) : null}
+
+        {view === "settings" ? (
+          <SettingsScreen
+            state={state}
+            voices={voices}
+            speechSettings={speechSettings}
+            onSpeechSettingsChange={updateSpeechSettings}
+            onTestCatalanVoice={handleTestCatalanVoice}
+            onReset={resetAllData}
+            onImport={handleImport}
+            importInputRef={importInputRef}
+          />
+        ) : null}
+      </section>
+
+      <nav className="bottom-nav" aria-label="底部导航">
+        {navItems.map((item) => (
+          <button
+            className={view === item.key ? "nav-button active" : "nav-button"}
+            key={item.key}
+            type="button"
+            onClick={() => {
+              setView(item.key);
+              setShowAnswer(false);
+            }}
+          >
+            <span className="nav-icon">{item.icon}</span>
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
+    </main>
+  );
+}
+
+function ReviewScreen({
+  word,
+  dueCount,
+  showAnswer,
+  onShowAnswer,
+  onSpeak,
+  onReview,
+  onGoLibrary,
+  onToggleFavorite
+}: {
+  word?: VocabWord;
+  dueCount: number;
+  showAnswer: boolean;
+  onShowAnswer: () => void;
+  onSpeak: (text: string, language: LanguageCode) => void;
+  onReview: (rating: ReviewRating) => void;
+  onGoLibrary: () => void;
+  onToggleFavorite: (word: VocabWord) => void;
+}) {
+  if (!word) {
+    return (
+      <div className="empty-state">
+        <p className="empty-kicker">今天已完成</p>
+        <h2>没有到期单词了</h2>
+        <p>可以休息一下，也可以进入词库继续预习或收藏重点词。</p>
+        <button className="primary-button" type="button" onClick={onGoLibrary}>
+          进入全部单词
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="review-layout">
+      <div className="review-meta">
+        <span>今日还剩 {dueCount} 个</span>
+        <span>{languageNames[word.language]}</span>
+      </div>
+
+      <article className="word-card review-card">
+        <button
+          className={word.isFavorite ? "favorite-button active" : "favorite-button"}
+          type="button"
+          aria-label="收藏重点单词"
+          onClick={() => onToggleFavorite(word)}
+        >
+          ★
+        </button>
+
+        <p className="language-label">{languageNames[word.language]}</p>
+        <h2 className="word-title">{word.word}</h2>
+        <p className="pronunciation">{word.pronunciationHint}</p>
+
+        <div className="audio-row">
+          <button className="ghost-button" type="button" onClick={() => onSpeak(word.word, word.language)}>
+            播放单词
+          </button>
+          {word.example ? (
+            <button className="ghost-button" type="button" onClick={() => onSpeak(word.example, word.language)}>
+              播放例句
+            </button>
+          ) : null}
+        </div>
+
+        {!showAnswer ? (
+          <button className="primary-button reveal-button" type="button" onClick={onShowAnswer}>
+            显示答案
+          </button>
+        ) : (
+          <div className="answer-panel">
+            <div>
+              <span className="field-label">中文释义</span>
+              <p className="meaning">{word.zhMeaning}</p>
+            </div>
+            {word.esMeaning || word.enMeaning ? (
+              <div>
+                <span className="field-label">对照</span>
+                <p className="muted">
+                  {word.esMeaning ? `西语：${word.esMeaning}` : ""}
+                  {word.esMeaning && word.enMeaning ? " · " : ""}
+                  {word.enMeaning ? `英语：${word.enMeaning}` : ""}
+                </p>
+              </div>
+            ) : null}
+            <div>
+              <span className="field-label">例句</span>
+              <p>{word.example || "暂无例句"}</p>
+              <p className="muted">{word.exampleZh || "暂无中文翻译"}</p>
+            </div>
+            {word.theme || word.studyDay || word.tags.length > 0 ? (
+              <div>
+                <span className="field-label">计划信息</span>
+                <div className="tag-row">
+                  {word.studyDay ? <span>{word.studyDay}</span> : null}
+                  {word.theme ? <span>{word.theme}</span> : null}
+                  {word.tags.map((tag) => (
+                    <span key={`${word.id}-answer-${tag}`}>{tag}</span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div>
+              <span className="field-label">备注</span>
+              <p className="muted">{word.notes || "暂无备注"}</p>
+            </div>
+          </div>
+        )}
+      </article>
+
+      {showAnswer ? (
+        <div className="rating-row">
+          <button className="rating-button unknown" type="button" onClick={() => onReview("unknown")}>
+            不认识
+          </button>
+          <button className="rating-button fuzzy" type="button" onClick={() => onReview("fuzzy")}>
+            模糊
+          </button>
+          <button className="rating-button known" type="button" onClick={() => onReview("known")}>
+            认识
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function LibraryScreen({
+  words,
+  search,
+  onlyFavorites,
+  onlyDue,
+  dayFilter,
+  themeFilter,
+  tagFilter,
+  filterOptions,
+  csvImportResult,
+  isImportingCsv,
+  onSearch,
+  onToggleOnlyFavorites,
+  onToggleOnlyDue,
+  onDayFilter,
+  onThemeFilter,
+  onTagFilter,
+  onCsvImport,
+  onSpeak,
+  onToggleFavorite
+}: {
+  words: VocabWord[];
+  search: string;
+  onlyFavorites: boolean;
+  onlyDue: boolean;
+  dayFilter: string;
+  themeFilter: string;
+  tagFilter: string;
+  filterOptions: { days: string[]; themes: string[]; tags: string[] };
+  csvImportResult: CsvImportResult | null;
+  isImportingCsv: boolean;
+  onSearch: (value: string) => void;
+  onToggleOnlyFavorites: () => void;
+  onToggleOnlyDue: () => void;
+  onDayFilter: (value: string) => void;
+  onThemeFilter: (value: string) => void;
+  onTagFilter: (value: string) => void;
+  onCsvImport: (file: File) => void;
+  onSpeak: (text: string, language: LanguageCode) => void;
+  onToggleFavorite: (word: VocabWord) => void;
+}) {
+  return (
+    <div className="stack">
+      <div className="search-panel">
+        <label className="search-label" htmlFor="search">
+          搜索单词 / 中文 / 西语 / 英语 / 标签 / 主题
+        </label>
+        <input
+          id="search"
+          className="text-input"
+          value={search}
+          placeholder="例如：casa、学习、咖啡"
+          onChange={(event) => onSearch(event.target.value)}
+        />
+        <div className="filter-grid">
+          <button className={onlyFavorites ? "filter-button active" : "filter-button"} type="button" onClick={onToggleOnlyFavorites}>
+            只看重点 ★
+          </button>
+          <button className={onlyDue ? "filter-button active" : "filter-button"} type="button" onClick={onToggleOnlyDue}>
+            今日待复习
+          </button>
+        </div>
+        <div className="filter-grid">
+          <select className="text-input" value={dayFilter} onChange={(event) => onDayFilter(event.target.value)}>
+            <option value="">全部 day</option>
+            {filterOptions.days.map((day) => (
+              <option value={day} key={day}>
+                {day}
+              </option>
+            ))}
+          </select>
+          <select className="text-input" value={themeFilter} onChange={(event) => onThemeFilter(event.target.value)}>
+            <option value="">全部 theme</option>
+            {filterOptions.themes.map((theme) => (
+              <option value={theme} key={theme}>
+                {theme}
+              </option>
+            ))}
+          </select>
+        </div>
+        <select className="text-input" value={tagFilter} onChange={(event) => onTagFilter(event.target.value)}>
+          <option value="">全部 tags</option>
+          {filterOptions.tags.map((tag) => (
+            <option value={tag} key={tag}>
+              {tag}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="import-panel">
+        <div>
+          <h2>导入 Anki / CSV 计划表</h2>
+          <p>支持字段：day,date,theme,catalan,zh,es,en,tags</p>
+        </div>
+        <label className="file-button">
+          {isImportingCsv ? "正在导入..." : "选择 CSV 文件"}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={isImportingCsv}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) {
+                onCsvImport(file);
+                event.target.value = "";
+              }
+            }}
+          />
+        </label>
+        {csvImportResult ? (
+          <p className="import-result">
+            成功导入 {csvImportResult.imported} 条，跳过重复 {csvImportResult.skipped} 条，失败 {csvImportResult.failed} 条
+          </p>
+        ) : null}
+      </div>
+
+      <div className="library-list">
+        {words.map((word) => (
+          <article className="word-card compact-card" key={word.id}>
+            <div className="compact-head">
+              <div>
+                <p className="language-label">{languageNames[word.language]}</p>
+                <h2>{word.word}</h2>
+              </div>
+              <button
+                className={word.isFavorite ? "favorite-button active" : "favorite-button"}
+                type="button"
+                aria-label="收藏重点单词"
+                onClick={() => onToggleFavorite(word)}
+              >
+                ★
+              </button>
+            </div>
+            <p className="meaning">{word.zhMeaning}</p>
+            {word.esMeaning || word.enMeaning ? (
+              <p className="muted">
+                {word.esMeaning ? `西语：${word.esMeaning}` : ""}
+                {word.esMeaning && word.enMeaning ? " · " : ""}
+                {word.enMeaning ? `英语：${word.enMeaning}` : ""}
+              </p>
+            ) : null}
+            <p className="muted">{word.example}</p>
+            {word.theme || word.studyDay || word.tags.length > 0 ? (
+              <div className="tag-row">
+                {word.studyDay ? <span>{word.studyDay}</span> : null}
+                {word.theme ? <span>{word.theme}</span> : null}
+                {word.tags.map((tag) => (
+                  <span key={`${word.id}-${tag}`}>{tag}</span>
+                ))}
+              </div>
+            ) : null}
+            <div className="compact-actions">
+              <button className="ghost-button" type="button" onClick={() => onSpeak(word.word, word.language)}>
+                单词发音
+              </button>
+              <span className="due-chip">下次 {word.dueDate}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AddScreen({
+  form,
+  onChange,
+  onSubmit
+}: {
+  form: typeof emptyForm;
+  onChange: (nextForm: typeof emptyForm) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <form className="form-panel" onSubmit={onSubmit}>
+      <h2>添加单词</h2>
+      <label>
+        语言
+        <select
+          className="text-input"
+          value={form.language}
+          onChange={(event) => onChange({ ...form, language: event.target.value as LanguageCode })}
+        >
+          <option value="ca">加泰语 ca</option>
+          <option value="es-ES">西班牙语 es-ES</option>
+        </select>
+      </label>
+      <label>
+        单词
+        <input
+          className="text-input"
+          value={form.word}
+          required
+          onChange={(event) => onChange({ ...form, word: event.target.value })}
+        />
+      </label>
+      <label>
+        中文释义
+        <input
+          className="text-input"
+          value={form.zhMeaning}
+          required
+          onChange={(event) => onChange({ ...form, zhMeaning: event.target.value })}
+        />
+      </label>
+      <label>
+        发音提示
+        <input
+          className="text-input"
+          value={form.pronunciationHint}
+          onChange={(event) => onChange({ ...form, pronunciationHint: event.target.value })}
+        />
+      </label>
+      <label>
+        例句
+        <textarea
+          className="text-input"
+          value={form.example}
+          rows={3}
+          onChange={(event) => onChange({ ...form, example: event.target.value })}
+        />
+      </label>
+      <label>
+        例句中文翻译
+        <textarea
+          className="text-input"
+          value={form.exampleZh}
+          rows={3}
+          onChange={(event) => onChange({ ...form, exampleZh: event.target.value })}
+        />
+      </label>
+      <label>
+        备注
+        <textarea
+          className="text-input"
+          value={form.notes}
+          rows={3}
+          onChange={(event) => onChange({ ...form, notes: event.target.value })}
+        />
+      </label>
+      <button className="primary-button" type="submit">
+        保存并开始复习
+      </button>
+    </form>
+  );
+}
+
+function StatsScreen({
+  totalWords,
+  dueCount,
+  reviewedWordCountToday,
+  ratingCounts,
+  favoriteCount
+}: {
+  totalWords: number;
+  dueCount: number;
+  reviewedWordCountToday: number;
+  ratingCounts: Record<ReviewRating, number>;
+  favoriteCount: number;
+}) {
+  return (
+    <div className="stats-grid">
+      <StatCard label="今日待复习" value={dueCount} />
+      <StatCard label="今日已复习" value={reviewedWordCountToday} />
+      <StatCard label="认识" value={ratingCounts.known} />
+      <StatCard label="模糊" value={ratingCounts.fuzzy} />
+      <StatCard label="不认识" value={ratingCounts.unknown} />
+      <StatCard label="重点单词" value={favoriteCount} />
+      <StatCard label="词库总量" value={totalWords} wide />
+    </div>
+  );
+}
+
+function StatCard({ label, value, wide = false }: { label: string; value: number; wide?: boolean }) {
+  return (
+    <article className={wide ? "stat-card wide" : "stat-card"}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+function SettingsScreen({
+  state,
+  voices,
+  speechSettings,
+  onSpeechSettingsChange,
+  onTestCatalanVoice,
+  onReset,
+  onImport,
+  importInputRef
+}: {
+  state: StoredVocabState;
+  voices: SpeechSynthesisVoice[];
+  speechSettings: SpeechSettings;
+  onSpeechSettingsChange: (settings: SpeechSettings) => void;
+  onTestCatalanVoice: () => void;
+  onReset: () => void;
+  onImport: () => void;
+  importInputRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const exportedText = exportState(state);
+  const nextReviewDate = state.words
+    .map((word) => word.dueDate)
+    .sort((a, b) => a.localeCompare(b))[0];
+  const selectedVoice = findSelectedVoice(voices, speechSettings);
+  const recommendedVoice = findRecommendedCatalanVoice(voices);
+  const montseVoice = voices.find((voice) => voice.name.toLowerCase().includes("montse"));
+  const hasCatalanVoice = voices.some(isCatalanVoice);
+  const voiceInfos = voices.map(toVoiceInfo);
+
+  return (
+    <div className="settings-panel">
+      <section>
+        <h2>应用状态</h2>
+        <p>数据保存在当前浏览器。换手机或清理浏览器数据前，可以先复制备份。</p>
+        <div className="settings-list">
+          <span>加泰语发音：ca-ES</span>
+          <span>西班牙语发音：es-ES</span>
+          <span>下一次复习：{nextReviewDate || addDaysToDateKey(0)}</span>
+        </div>
+      </section>
+
+      <section>
+        <h2>加泰语发音设置</h2>
+        <p>
+          当前选择：
+          {selectedVoice ? `${selectedVoice.name} (${selectedVoice.lang})` : "尚未选择"}
+        </p>
+        <label>
+          加泰语 voice
+          <select
+            className="text-input"
+            value={speechSettings.catalanVoiceURI}
+            onChange={(event) => {
+              const voice = voices.find((item) => item.voiceURI === event.target.value);
+              onSpeechSettingsChange({
+                ...speechSettings,
+                catalanVoiceURI: voice?.voiceURI || "",
+                catalanVoiceName: voice?.name || "",
+                catalanVoiceLang: voice?.lang || ""
+              });
+            }}
+          >
+            <option value="">自动选择加泰语 voice</option>
+            {voices.map((voice) => (
+              <option value={voice.voiceURI} key={`${voice.voiceURI}-${voice.name}`}>
+                {voice.name} · {voice.lang}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          语速
+          <select
+            className="text-input"
+            value={speechSettings.rate}
+            onChange={(event) =>
+              onSpeechSettingsChange({
+                ...speechSettings,
+                rate: Number(event.target.value) as SpeechRate
+              })
+            }
+          >
+            <option value={0.75}>慢速 0.75</option>
+            <option value={1}>正常 1.0</option>
+            <option value={1.15}>稍快 1.15</option>
+          </select>
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={speechSettings.allowCatalanFallback}
+            onChange={(event) =>
+              onSpeechSettingsChange({
+                ...speechSettings,
+                allowCatalanFallback: event.target.checked
+              })
+            }
+          />
+          没有加泰语 voice 时，允许使用系统默认语音 fallback
+        </label>
+        <button className="secondary-button" type="button" onClick={onTestCatalanVoice}>
+          测试加泰语发音
+        </button>
+      </section>
+
+      <section>
+        <h2>语音诊断</h2>
+        <p>
+          {hasCatalanVoice
+            ? "已检测到可用于加泰语的语音。"
+            : "当前浏览器没有检测到加泰语语音，请检查系统是否已安装 Catalan/Català 语音。"}
+        </p>
+        <div className="settings-list">
+          <span>Montse：{montseVoice ? `${montseVoice.name} (${montseVoice.lang})` : "未检测到"}</span>
+          <span>推荐 voice：{recommendedVoice ? `${recommendedVoice.name} (${recommendedVoice.lang})` : "无"}</span>
+          <span>可用 voices：{voices.length}</span>
+        </div>
+        <div className="voice-list">
+          {voiceInfos.map((voice) => (
+            <article className="voice-card" key={`${voice.voiceURI}-${voice.name}`}>
+              <strong>{voice.name}</strong>
+              <span>lang: {voice.lang || "未知"}</span>
+              <span>default: {String(voice.default)}</span>
+              <span>localService: {String(voice.localService)}</span>
+            </article>
+          ))}
+          {voiceInfos.length === 0 ? <p className="muted">当前浏览器暂时没有返回 voice 列表。</p> : null}
+        </div>
+      </section>
+
+      <section>
+        <h2>导出备份</h2>
+        <textarea className="text-input backup-box" readOnly value={exportedText} />
+      </section>
+
+      <section>
+        <h2>导入备份</h2>
+        <textarea ref={importInputRef} className="text-input backup-box" placeholder="把备份 JSON 粘贴到这里" />
+        <button className="secondary-button" type="button" onClick={onImport}>
+          导入备份
+        </button>
+      </section>
+
+      <section>
+        <h2>重置</h2>
+        <button className="danger-button" type="button" onClick={onReset}>
+          重置为内置词库
+        </button>
+      </section>
+    </div>
+  );
+}

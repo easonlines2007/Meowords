@@ -1,0 +1,43 @@
+export type LanguageCode = "ca" | "ca-ES" | "es-ES";
+
+export type ReviewRating = "known" | "fuzzy" | "unknown";
+
+export type ViewKey = "review" | "library" | "add" | "stats" | "settings";
+
+export interface VocabWord {
+  id: string;
+  language: LanguageCode;
+  word: string;
+  pronunciationHint: string;
+  zhMeaning: string;
+  esMeaning: string;
+  enMeaning: string;
+  example: string;
+  exampleZh: string;
+  notes: string;
+  theme: string;
+  studyDay: string;
+  planDate: string;
+  tags: string[];
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  dueDate: string;
+  isFavorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastRating?: ReviewRating;
+}
+
+export interface ReviewLogItem {
+  id: string;
+  wordId: string;
+  rating: ReviewRating;
+  date: string;
+  createdAt: string;
+}
+
+export interface StoredVocabState {
+  words: VocabWord[];
+  reviewLog: ReviewLogItem[];
+}
