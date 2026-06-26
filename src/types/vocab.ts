@@ -48,5 +48,7 @@ export interface StoredVocabState {
   reviewLog: ReviewLogItem[];
   settings: {
     dailyNewLimit: number;
+    dailyNewQueueDate: string | null;
+    dailyNewQueueIds: string[];
   };
 }

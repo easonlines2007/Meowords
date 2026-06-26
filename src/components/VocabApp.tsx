@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { DueDateFilter, LanguageCode, ReviewRating, StoredVocabState, ViewKey, VocabWord, WordStatus } from "@/types/vocab";
+import type { DueDateFilter, LanguageCode, ReviewLogItem, ReviewRating, StoredVocabState, ViewKey, VocabWord, WordStatus } from "@/types/vocab";
 import { addDaysToDateKey, isDueTodayOrEarlier, toDateKey } from "@/lib/date";
 import { applyReview, createDefaultMemoryFields } from "@/lib/review";
 import {
@@ -86,12 +86,49 @@ function uniqueWordsByIdentity(words: VocabWord[]): VocabWord[] {
   return uniqueWords;
 }
 
+function buildDailyNewQueueIds(words: VocabWord[], reviewLog: ReviewLogItem[], today: string, dailyNewLimit: number): string[] {
+  const wordsById = new Map(words.map((word) => [word.id, word]));
+  const todayReviewedIds = new Set(reviewLog.filter((item) => item.date === today).map((item) => item.wordId));
+  const todayReviewedKeys = new Set(
+    Array.from(todayReviewedIds)
+      .map((wordId) => wordsById.get(wordId))
+      .filter((word): word is VocabWord => Boolean(word))
+      .map(getWordQueueKey)
+  );
+  const completedNewKeysToday = new Set(
+    Array.from(todayReviewedIds)
+      .map((wordId) => wordsById.get(wordId))
+      .filter((word): word is VocabWord => Boolean(word))
+      .filter((word) => word.firstLearnedAt === today)
+      .map(getWordQueueKey)
+  );
+  const remainingNewLimit = Math.max(0, dailyNewLimit - completedNewKeysToday.size);
+
+  return uniqueWordsByIdentity(
+    words
+      .filter((word) => {
+        if (word.status !== "new") {
+          return false;
+        }
+
+        const plannedToday = Boolean(word.planDate && isDueTodayOrEarlier(word.planDate, today));
+        const dueToday = Boolean(word.dueDate && isDueTodayOrEarlier(word.dueDate, today));
+        return (plannedToday || dueToday) && !todayReviewedIds.has(word.id) && !todayReviewedKeys.has(getWordQueueKey(word));
+      })
+      .sort(compareWordsDeterministically)
+  )
+    .slice(0, remainingNewLimit)
+    .map((word) => word.id);
+}
+
 export function VocabApp() {
   const [state, setState] = useState<StoredVocabState>({
     words: [],
     reviewLog: [],
     settings: {
-      dailyNewLimit: 40
+      dailyNewLimit: 40,
+      dailyNewQueueDate: null,
+      dailyNewQueueIds: []
     }
   });
   const [view, setView] = useState<ViewKey>("review");
@@ -182,6 +219,30 @@ export function VocabApp() {
     return new Set(state.words.filter((word) => reviewedIds.has(word.id)).map(getWordQueueKey));
   }, [reviewedWordIdsToday, state.words]);
 
+  useEffect(() => {
+    if (!isReady || state.settings.dailyNewQueueDate === today) {
+      return;
+    }
+
+    setState((current) => {
+      if (current.settings.dailyNewQueueDate === today) {
+        return current;
+      }
+
+      const nextState = {
+        ...current,
+        settings: {
+          ...current.settings,
+          dailyNewQueueDate: today,
+          dailyNewQueueIds: buildDailyNewQueueIds(current.words, current.reviewLog, today, current.settings.dailyNewLimit)
+        }
+      };
+
+      saveStoredState(nextState);
+      return nextState;
+    });
+  }, [isReady, state.reviewLog, state.settings.dailyNewLimit, state.settings.dailyNewQueueDate, state.words, today]);
+
   const reviewDueWords = useMemo(() => {
     return state.words
       .filter(
@@ -196,24 +257,24 @@ export function VocabApp() {
   }, [reviewedWordIdsToday, reviewedWordKeysToday, state.words, today]);
 
   const plannedTodayNewWords = useMemo(() => {
+    if (state.settings.dailyNewQueueDate !== today) {
+      return [];
+    }
+
+    const queueOrder = new Map(state.settings.dailyNewQueueIds.map((wordId, index) => [wordId, index]));
+
     return state.words
-      .filter((word) => {
-        if (word.status !== "new") {
-          return false;
-        }
-
-        const plannedToday = Boolean(word.planDate && isDueTodayOrEarlier(word.planDate, today));
-        const dueToday = Boolean(word.dueDate && isDueTodayOrEarlier(word.dueDate, today));
-        return plannedToday || dueToday;
-      })
-      .sort(compareWordsDeterministically)
-      .slice(0, state.settings.dailyNewLimit);
-
-  }, [state.settings.dailyNewLimit, state.words, today]);
+      .filter((word) => queueOrder.has(word.id))
+      .sort(
+        (a, b) =>
+          (queueOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (queueOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+          compareWordsDeterministically(a, b)
+      );
+  }, [state.settings.dailyNewQueueDate, state.settings.dailyNewQueueIds, state.words, today]);
 
   const todayNewWords = useMemo(() => {
     return plannedTodayNewWords.filter(
-      (word) => !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word))
+      (word) => word.status === "new" && !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word))
     );
   }, [plannedTodayNewWords, reviewedWordIdsToday, reviewedWordKeysToday]);
 
@@ -348,16 +409,21 @@ export function VocabApp() {
     }
 
     const reviewedWord = applyReview(currentWord, rating);
+    const reviewDate = toDateKey();
+    const reviewLogItem = createReviewLogItem(currentWord.id, rating);
     setState((current) => {
-      if (current.reviewLog.some((item) => item.wordId === currentWord.id && item.date === today)) {
+      if (current.reviewLog.some((item) => item.wordId === currentWord.id && item.date === reviewDate)) {
         return current;
       }
 
-      return {
+      const nextState = {
         ...current,
         words: current.words.map((word) => (word.id === reviewedWord.id ? reviewedWord : word)),
-        reviewLog: [...current.reviewLog, createReviewLogItem(currentWord.id, rating)]
+        reviewLog: [...current.reviewLog, reviewLogItem]
       };
+
+      saveStoredState(nextState);
+      return nextState;
     });
     setShowAnswer(false);
   }

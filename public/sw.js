@@ -1,4 +1,4 @@
-const CACHE_NAME = "catalan-vocab-app-v3";
+const CACHE_NAME = "catalan-vocab-app-v4";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",

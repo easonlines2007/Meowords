@@ -8,7 +8,9 @@ const emptyState: StoredVocabState = {
   words: [],
   reviewLog: [],
   settings: {
-    dailyNewLimit: 40
+    dailyNewLimit: 40,
+    dailyNewQueueDate: null,
+    dailyNewQueueIds: []
   }
 };
 
@@ -17,7 +19,9 @@ export function createInitialState(): StoredVocabState {
     words: createSeedWords(),
     reviewLog: [],
     settings: {
-      dailyNewLimit: 40
+      dailyNewLimit: 40,
+      dailyNewQueueDate: null,
+      dailyNewQueueIds: []
     }
   };
 }
@@ -80,6 +84,14 @@ function normalizeDailyNewLimit(value: unknown): number {
   }
 
   return Math.min(200, Math.max(1, Math.round(value)));
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.map((item) => String(item).trim()).filter(Boolean);
 }
 
 export function normalizeWord(rawWord: Partial<VocabWord> & Record<string, unknown>, index = 0): VocabWord {
@@ -151,7 +163,9 @@ export function normalizeState(rawState: Partial<StoredVocabState>): StoredVocab
     words,
     reviewLog: Array.isArray(rawState.reviewLog) ? rawState.reviewLog : [],
     settings: {
-      dailyNewLimit: normalizeDailyNewLimit(rawState.settings?.dailyNewLimit)
+      dailyNewLimit: normalizeDailyNewLimit(rawState.settings?.dailyNewLimit),
+      dailyNewQueueDate: normalizeDate(rawState.settings?.dailyNewQueueDate),
+      dailyNewQueueIds: normalizeStringArray(rawState.settings?.dailyNewQueueIds)
     }
   };
 }
