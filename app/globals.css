@@ -132,8 +132,7 @@ textarea:focus-visible {
 .review-layout,
 .stack,
 .settings-panel,
-.form-panel,
-.login-panel {
+.form-panel {
   display: grid;
   gap: 14px;
 }
@@ -148,7 +147,6 @@ textarea:focus-visible {
 .word-card,
 .search-panel,
 .form-panel,
-.login-panel,
 .settings-panel section,
 .stat-card,
 .empty-state {
@@ -495,31 +493,8 @@ textarea.text-input {
 }
 
 .form-panel,
-.login-panel,
 .settings-panel section {
   padding: 18px;
-}
-
-.login-panel {
-  width: min(100%, 430px);
-}
-
-.login-panel h1 {
-  margin: 0;
-  font-size: 30px;
-}
-
-.login-panel label {
-  display: grid;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.settings-action-button {
-  width: 100%;
-  margin-top: 14px;
 }
 
 .settings-panel p {

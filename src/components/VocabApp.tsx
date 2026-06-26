@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
 import type { DueDateFilter, LanguageCode, ReviewRating, StoredVocabState, ViewKey, VocabWord, WordStatus } from "@/types/vocab";
 import { addDaysToDateKey, isDueTodayOrEarlier, toDateKey } from "@/lib/date";
 import { applyReview, createDefaultMemoryFields } from "@/lib/review";
@@ -29,19 +28,6 @@ import {
   type SpeechSettings,
   defaultSpeechSettings
 } from "@/lib/speech";
-import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
-import {
-  createSyncSnapshot,
-  fetchCloudState,
-  getMigrationKey,
-  makeCloudSafeState,
-  mergeStates,
-  replaceCloudState,
-  uploadChangedStateToCloud,
-  uploadStateToCloud,
-  type SyncSnapshot
-} from "@/lib/cloudSync";
-import { LoginPage } from "@/components/auth/LoginPage";
 
 const navItems: Array<{ key: ViewKey; label: string; icon: string }> = [
   { key: "review", label: "复习", icon: "◎" },
@@ -120,10 +106,6 @@ export function VocabApp() {
   const [themeFilter, setThemeFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
   const [voiceWarning, setVoiceWarning] = useState("");
-  const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [syncStatus, setSyncStatus] = useState("未同步");
-  const [syncError, setSyncError] = useState("");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(defaultSpeechSettings);
   const [csvImportResult, setCsvImportResult] = useState<CsvImportResult | null>(null);
@@ -131,9 +113,6 @@ export function VocabApp() {
   const [form, setForm] = useState(emptyForm);
   const importInputRef = useRef<HTMLTextAreaElement>(null);
   const autoSpeakTimerRef = useRef<number | null>(null);
-  const syncSnapshotRef = useRef<SyncSnapshot | null>(null);
-  const syncTimerRef = useRef<number | null>(null);
-  const cloudReadyRef = useRef(false);
 
   useEffect(() => {
     setState(loadStoredState());
@@ -142,129 +121,11 @@ export function VocabApp() {
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthReady(true);
-      return;
-    }
-
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        setSyncError(error.message);
-      }
-      setSession(data.session);
-      setAuthReady(true);
-    });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (!nextSession) {
-        cloudReadyRef.current = false;
-        syncSnapshotRef.current = null;
-        setSyncStatus("未登录");
-      }
-    });
-
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
     if (!isReady) {
       return;
     }
     saveStoredState(state);
   }, [isReady, state]);
-
-  useEffect(() => {
-    if (!isReady || !session || !supabase) {
-      return;
-    }
-
-    const activeSession = session;
-    const activeSupabase = supabase;
-    let isCancelled = false;
-
-    async function hydrateFromCloud() {
-      try {
-        setSyncError("");
-        setSyncStatus("正在同步云端...");
-        const userId = activeSession.user.id;
-        const localState = makeCloudSafeState(loadStoredState());
-        const cloudState = await fetchCloudState(activeSupabase, userId, localState.settings);
-        const migrationKey = getMigrationKey(userId);
-        const hasMigrated = window.localStorage.getItem(migrationKey) === "true";
-        const mergedState = mergeStates(localState, cloudState);
-
-        if (!hasMigrated && localState.words.length > 0) {
-          await uploadStateToCloud(activeSupabase, userId, mergedState);
-          window.localStorage.setItem(migrationKey, "true");
-        } else {
-          await uploadStateToCloud(activeSupabase, userId, mergedState);
-        }
-
-        if (isCancelled) {
-          return;
-        }
-
-        const safeMergedState = makeCloudSafeState(mergedState);
-        syncSnapshotRef.current = createSyncSnapshot(safeMergedState);
-        cloudReadyRef.current = true;
-        setState(safeMergedState);
-        saveStoredState(safeMergedState);
-        setSyncStatus("已同步");
-      } catch (error) {
-        if (!isCancelled) {
-          setSyncError(error instanceof Error ? error.message : "云同步失败");
-          setSyncStatus("同步失败，正在使用本地缓存");
-          cloudReadyRef.current = false;
-        }
-      }
-    }
-
-    hydrateFromCloud();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [isReady, session]);
-
-  useEffect(() => {
-    if (!isReady || !session || !supabase || !cloudReadyRef.current || !syncSnapshotRef.current) {
-      return;
-    }
-
-    const activeSession = session;
-    const activeSupabase = supabase;
-
-    if (syncTimerRef.current) {
-      window.clearTimeout(syncTimerRef.current);
-    }
-
-    syncTimerRef.current = window.setTimeout(() => {
-      const snapshot = syncSnapshotRef.current;
-      if (!snapshot) {
-        return;
-      }
-
-      setSyncStatus("正在上传变更...");
-      uploadChangedStateToCloud(activeSupabase, activeSession.user.id, state, snapshot)
-        .then((nextSnapshot) => {
-          syncSnapshotRef.current = nextSnapshot;
-          setSyncStatus("已同步");
-          setSyncError("");
-        })
-        .catch((error) => {
-          setSyncStatus("同步失败，已保留本地缓存");
-          setSyncError(error instanceof Error ? error.message : "云同步失败");
-        });
-    }, 900);
-
-    return () => {
-      if (syncTimerRef.current) {
-        window.clearTimeout(syncTimerRef.current);
-        syncTimerRef.current = null;
-      }
-    };
-  }, [isReady, session, state]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -334,7 +195,7 @@ export function VocabApp() {
       .sort(compareWordsDeterministically);
   }, [reviewedWordIdsToday, reviewedWordKeysToday, state.words, today]);
 
-  const todayNewWords = useMemo(() => {
+  const plannedTodayNewWords = useMemo(() => {
     return state.words
       .filter((word) => {
         if (word.status !== "new") {
@@ -343,11 +204,18 @@ export function VocabApp() {
 
         const plannedToday = Boolean(word.planDate && isDueTodayOrEarlier(word.planDate, today));
         const dueToday = Boolean(word.dueDate && isDueTodayOrEarlier(word.dueDate, today));
-        return (plannedToday || dueToday) && !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word));
+        return plannedToday || dueToday;
       })
       .sort(compareWordsDeterministically)
       .slice(0, state.settings.dailyNewLimit);
-  }, [reviewedWordIdsToday, reviewedWordKeysToday, state.settings.dailyNewLimit, state.words, today]);
+
+  }, [state.settings.dailyNewLimit, state.words, today]);
+
+  const todayNewWords = useMemo(() => {
+    return plannedTodayNewWords.filter(
+      (word) => !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word))
+    );
+  }, [plannedTodayNewWords, reviewedWordIdsToday, reviewedWordKeysToday]);
 
   const todayQueue = useMemo(() => uniqueWordsByIdentity([...reviewDueWords, ...todayNewWords]), [reviewDueWords, todayNewWords]);
   const currentWord = todayQueue[0];
@@ -515,13 +383,6 @@ export function VocabApp() {
     setSpeechSettings(nextSettings);
   }
 
-  async function handleSignOut() {
-    if (!supabase) {
-      return;
-    }
-    await supabase.auth.signOut();
-  }
-
   function handleTestCatalanVoice() {
     speak(catalanTestSentence, "ca");
   }
@@ -594,19 +455,7 @@ export function VocabApp() {
   function resetAllData() {
     const confirmed = window.confirm("确定要重置词库和复习记录吗？这会清空你添加的单词。");
     if (confirmed) {
-      const nextState = makeCloudSafeState(createInitialState());
-      setState(nextState);
-      if (session && supabase) {
-        replaceCloudState(supabase, session.user.id, nextState)
-          .then((nextSnapshot) => {
-            syncSnapshotRef.current = nextSnapshot;
-            setSyncStatus("已同步");
-          })
-          .catch((error) => {
-            setSyncError(error instanceof Error ? error.message : "云端重置失败");
-            setSyncStatus("同步失败，已保留本地缓存");
-          });
-      }
+      setState(createInitialState());
       setShowAnswer(false);
       setSearch("");
       setOnlyFavorites(false);
@@ -643,18 +492,6 @@ export function VocabApp() {
         <p className="loading-text">正在准备词库...</p>
       </main>
     );
-  }
-
-  if (!authReady) {
-    return (
-      <main className="app-shell centered-shell">
-        <p className="loading-text">正在检查登录状态...</p>
-      </main>
-    );
-  }
-
-  if (!session) {
-    return <LoginPage client={supabase} isConfigured={isSupabaseConfigured} error={syncError} />;
   }
 
   return (
@@ -735,15 +572,11 @@ export function VocabApp() {
           <SettingsScreen
             state={state}
             dailyNewLimit={state.settings.dailyNewLimit}
-            userEmail={session.user.email || ""}
-            syncStatus={syncStatus}
-            syncError={syncError}
             voices={voices}
             speechSettings={speechSettings}
             onSpeechSettingsChange={updateSpeechSettings}
             onTestCatalanVoice={handleTestCatalanVoice}
             onDailyNewLimitChange={updateDailyNewLimit}
-            onSignOut={handleSignOut}
             onReset={resetAllData}
             onImport={handleImport}
             importInputRef={importInputRef}
@@ -1223,30 +1056,22 @@ function StatCard({ label, value, wide = false }: { label: string; value: number
 function SettingsScreen({
   state,
   dailyNewLimit,
-  userEmail,
-  syncStatus,
-  syncError,
   voices,
   speechSettings,
   onSpeechSettingsChange,
   onTestCatalanVoice,
   onDailyNewLimitChange,
-  onSignOut,
   onReset,
   onImport,
   importInputRef
 }: {
   state: StoredVocabState;
   dailyNewLimit: number;
-  userEmail: string;
-  syncStatus: string;
-  syncError: string;
   voices: SpeechSynthesisVoice[];
   speechSettings: SpeechSettings;
   onSpeechSettingsChange: (settings: SpeechSettings) => void;
   onTestCatalanVoice: () => void;
   onDailyNewLimitChange: (dailyNewLimit: number) => void;
-  onSignOut: () => void;
   onReset: () => void;
   onImport: () => void;
   importInputRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -1268,17 +1093,11 @@ function SettingsScreen({
         <h2>应用状态</h2>
         <p>数据保存在当前浏览器。换手机或清理浏览器数据前，可以先复制备份。</p>
         <div className="settings-list">
-          <span>登录账号：{userEmail}</span>
-          <span>云同步：{syncStatus}</span>
           <span>加泰语发音：ca-ES</span>
           <span>西班牙语发音：es-ES</span>
           <span>每日新词上限：{dailyNewLimit}</span>
           <span>下一次复习：{nextReviewDate || addDaysToDateKey(0)}</span>
         </div>
-        {syncError ? <p className="muted">同步提示：{syncError}</p> : null}
-        <button className="secondary-button settings-action-button" type="button" onClick={onSignOut}>
-          退出登录
-        </button>
       </section>
 
       <section>
