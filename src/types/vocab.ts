@@ -1,6 +1,8 @@
 export type LanguageCode = "ca" | "ca-ES" | "es-ES";
 
 export type ReviewRating = "known" | "fuzzy" | "unknown";
+export type WordStatus = "new" | "learning" | "review";
+export type DueDateFilter = "all" | "today" | "future" | "unscheduled";
 
 export type ViewKey = "review" | "library" | "add" | "stats" | "settings";
 
@@ -17,12 +19,16 @@ export interface VocabWord {
   notes: string;
   theme: string;
   studyDay: string;
-  planDate: string;
+  status: WordStatus;
+  planDate: string | null;
+  firstLearnedAt: string | null;
+  dueDate: string | null;
+  lapses: number;
+  lastReviewedAt: string | null;
   tags: string[];
   easeFactor: number;
   intervalDays: number;
   repetitions: number;
-  dueDate: string;
   isFavorite: boolean;
   createdAt: string;
   updatedAt: string;
@@ -40,4 +46,7 @@ export interface ReviewLogItem {
 export interface StoredVocabState {
   words: VocabWord[];
   reviewLog: ReviewLogItem[];
+  settings: {
+    dailyNewLimit: number;
+  };
 }

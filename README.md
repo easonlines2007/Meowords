@@ -81,6 +81,9 @@ day,date,theme,catalan,zh,es,en,tags
 - 导入词条固定为加泰语 `ca`。
 - `pronunciationHint` 默认等于 `catalan`。
 - 如果没有例句字段，不会报错。
+- CSV 的 `date` 会作为 `planDate`，表示这个词计划首次学习的日期。
+- 有 `date` 的导入词会保持 `status = new`，`dueDate = planDate`。
+- 没有 `date` 的导入词会保持 `status = new`，`dueDate = null`，不会进入今日复习。
 - 重复词按 `catalan + language` 跳过。
 - 导入完成后会显示成功、跳过重复、失败数量。
 
@@ -170,15 +173,28 @@ Vercel 会根据 `package.json` 和 `pnpm-lock.yaml` 识别 pnpm 项目。部署
 
 每个单词包含：
 
+- `status`：`new` 未学习、`learning` 短期巩固、`review` 长期复习
+- `planDate`：CSV 里的计划首次学习日期，可为空
+- `firstLearnedAt`：第一次点击认识 / 模糊 / 不认识的日期
 - `repetitions`：连续记住次数
 - `intervalDays`：当前间隔天数
 - `easeFactor`：难度系数，默认 `2.5`
 - `dueDate`：下次复习日期
+- `lapses`：遗忘次数
+- `lastReviewedAt`：上次复习日期
+
+今日复习页面会先显示到期复习词，再显示今日新词：
+
+- 到期复习词：`status` 是 `learning` 或 `review`，并且 `dueDate <= 今天`
+- 今日新词：`status = new`，并且 `planDate <= 今天` 或 `dueDate <= 今天`
+- 每日新词受设置里的 `dailyNewLimit` 限制，默认 `40`
+- 到期复习词不受 `dailyNewLimit` 限制
 
 反馈规则：
 
-- 不认识：`repetitions = 0`，`intervalDays = 0`，今天继续复习，`easeFactor` 降低但不低于 `1.3`
-- 模糊：连续次数不明显增加，明天复习，`easeFactor` 小幅降低
-- 认识：连续次数加一；第一次 1 天后，第二次 3 天后，第三次起按 `intervalDays * easeFactor` 增长
+- 不认识：进入 `learning`，`repetitions = 0`，`intervalDays = 0`，`dueDate = 今天`，`lapses + 1`
+- 模糊：进入或保持 `learning`，`intervalDays = 1`，`dueDate = 明天`
+- 认识：第一次 1 天后，第二次 3 天后，第三次 7 天后并进入 `review`
+- 长期复习：`intervalDays = round(intervalDays * easeFactor)`，`easeFactor` 最高 `3.0`
 
-核心算法在 `src/lib/review.ts`，后续想调整记忆曲线时优先改这个文件。
+旧数据会自动迁移：如果词条已有 `planDate` 但缺少 `status`，会恢复为 `new`，并把 `dueDate` 设置回 `planDate`，避免旧导入的大词库一次性全部进入今日复习。核心算法在 `src/lib/review.ts`，迁移逻辑在 `src/lib/storage.ts`。

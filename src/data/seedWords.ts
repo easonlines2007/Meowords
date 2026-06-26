@@ -503,7 +503,6 @@ export function createSeedWords(): VocabWord[] {
     enMeaning: "",
     theme: "常用词",
     studyDay: "",
-    planDate: "",
     tags: ["内置词库"],
     ...createDefaultMemoryFields()
   }));

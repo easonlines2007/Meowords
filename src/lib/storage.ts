@@ -1,18 +1,24 @@
 import { createSeedWords } from "@/data/seedWords";
-import type { LanguageCode, ReviewLogItem, ReviewRating, StoredVocabState, VocabWord } from "@/types/vocab";
+import type { LanguageCode, ReviewLogItem, ReviewRating, StoredVocabState, VocabWord, WordStatus } from "@/types/vocab";
 import { toDateKey } from "./date";
 
 const STORAGE_KEY = "catalan-vocab-app-state-v1";
 
 const emptyState: StoredVocabState = {
   words: [],
-  reviewLog: []
+  reviewLog: [],
+  settings: {
+    dailyNewLimit: 40
+  }
 };
 
 export function createInitialState(): StoredVocabState {
   return {
     words: createSeedWords(),
-    reviewLog: []
+    reviewLog: [],
+    settings: {
+      dailyNewLimit: 40
+    }
   };
 }
 
@@ -35,7 +41,7 @@ function normalizeTags(tags: unknown): string[] {
 
   if (typeof tags === "string") {
     return tags
-      .split(/[;；|、]/)
+      .split(/[,，;；|、]/)
       .map((tag) => tag.trim())
       .filter(Boolean);
   }
@@ -43,10 +49,53 @@ function normalizeTags(tags: unknown): string[] {
   return [];
 }
 
+function normalizeDate(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
+function normalizeStatus(value: unknown, repetitions: number): WordStatus {
+  if (value === "new" || value === "learning" || value === "review") {
+    return value;
+  }
+
+  if (repetitions >= 3) {
+    return "review";
+  }
+
+  if (repetitions >= 1) {
+    return "learning";
+  }
+
+  return "new";
+}
+
+function normalizeDailyNewLimit(value: unknown): number {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return 40;
+  }
+
+  return Math.min(200, Math.max(1, Math.round(value)));
+}
+
 export function normalizeWord(rawWord: Partial<VocabWord> & Record<string, unknown>, index = 0): VocabWord {
   const now = new Date().toISOString();
   const word = typeof rawWord.word === "string" ? rawWord.word : "";
   const language = normalizeLanguage(rawWord.language);
+  const hadStatus = rawWord.status === "new" || rawWord.status === "learning" || rawWord.status === "review";
+  const rawPlanDate = normalizeDate(rawWord.planDate);
+  const rawDueDate = normalizeDate(rawWord.dueDate);
+  const repetitions = typeof rawWord.repetitions === "number" ? rawWord.repetitions : 0;
+  const status = rawPlanDate && !hadStatus ? "new" : normalizeStatus(rawWord.status, repetitions);
+  const planDate = rawPlanDate;
+  const dueDate = rawPlanDate && !hadStatus ? rawPlanDate : rawDueDate;
+  const migratedRepetitions = rawPlanDate && !hadStatus ? 0 : repetitions;
+  const migratedIntervalDays = rawPlanDate && !hadStatus ? 0 : typeof rawWord.intervalDays === "number" ? rawWord.intervalDays : 0;
+  const migratedEaseFactor = rawPlanDate && !hadStatus ? 2.5 : typeof rawWord.easeFactor === "number" ? rawWord.easeFactor : 2.5;
 
   return {
     id: typeof rawWord.id === "string" && rawWord.id ? rawWord.id : `normalized-${index}-${now}`,
@@ -74,12 +123,16 @@ export function normalizeWord(rawWord: Partial<VocabWord> & Record<string, unkno
     notes: typeof rawWord.notes === "string" ? rawWord.notes : "",
     theme: typeof rawWord.theme === "string" ? rawWord.theme : "",
     studyDay: typeof rawWord.studyDay === "string" ? rawWord.studyDay : "",
-    planDate: typeof rawWord.planDate === "string" ? rawWord.planDate : "",
+    status,
+    planDate,
+    firstLearnedAt: normalizeDate(rawWord.firstLearnedAt),
+    dueDate,
+    lapses: typeof rawWord.lapses === "number" ? rawWord.lapses : 0,
+    lastReviewedAt: normalizeDate(rawWord.lastReviewedAt),
     tags: normalizeTags(rawWord.tags),
-    easeFactor: typeof rawWord.easeFactor === "number" ? rawWord.easeFactor : 2.5,
-    intervalDays: typeof rawWord.intervalDays === "number" ? rawWord.intervalDays : 0,
-    repetitions: typeof rawWord.repetitions === "number" ? rawWord.repetitions : 0,
-    dueDate: typeof rawWord.dueDate === "string" && rawWord.dueDate ? rawWord.dueDate : toDateKey(),
+    easeFactor: migratedEaseFactor,
+    intervalDays: migratedIntervalDays,
+    repetitions: migratedRepetitions,
     isFavorite: Boolean(rawWord.isFavorite),
     createdAt: typeof rawWord.createdAt === "string" ? rawWord.createdAt : now,
     updatedAt: typeof rawWord.updatedAt === "string" ? rawWord.updatedAt : now,
@@ -96,7 +149,10 @@ export function normalizeState(rawState: Partial<StoredVocabState>): StoredVocab
 
   return {
     words,
-    reviewLog: Array.isArray(rawState.reviewLog) ? rawState.reviewLog : []
+    reviewLog: Array.isArray(rawState.reviewLog) ? rawState.reviewLog : [],
+    settings: {
+      dailyNewLimit: normalizeDailyNewLimit(rawState.settings?.dailyNewLimit)
+    }
   };
 }
 
@@ -115,7 +171,10 @@ export function loadStoredState(): StoredVocabState {
   try {
     const parsed = JSON.parse(raw) as StoredVocabState;
     const normalizedState = normalizeState(parsed);
-    saveStoredState(normalizedState);
+    const normalizedSerialized = JSON.stringify(normalizedState);
+    if (raw !== normalizedSerialized) {
+      window.localStorage.setItem(STORAGE_KEY, normalizedSerialized);
+    }
     return normalizedState;
   } catch {
     const initialState = createInitialState();
@@ -129,7 +188,10 @@ export function saveStoredState(state: StoredVocabState): void {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeState(state)));
+  const serializedState = JSON.stringify(normalizeState(state));
+  if (window.localStorage.getItem(STORAGE_KEY) !== serializedState) {
+    window.localStorage.setItem(STORAGE_KEY, serializedState);
+  }
 }
 
 export function createReviewLogItem(wordId: string, rating: ReviewRating): ReviewLogItem {

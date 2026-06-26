@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { LanguageCode, ReviewRating, StoredVocabState, ViewKey, VocabWord } from "@/types/vocab";
+import type { DueDateFilter, LanguageCode, ReviewRating, StoredVocabState, ViewKey, VocabWord, WordStatus } from "@/types/vocab";
 import { addDaysToDateKey, isDueTodayOrEarlier, toDateKey } from "@/lib/date";
 import { applyReview, createDefaultMemoryFields } from "@/lib/review";
 import {
@@ -58,14 +58,50 @@ function createBrowserId(prefix: string): string {
   return `${prefix}-${randomId}`;
 }
 
+function compareWordsDeterministically(a: VocabWord, b: VocabWord): number {
+  return (
+    (a.dueDate || a.planDate || "9999-12-31").localeCompare(b.dueDate || b.planDate || "9999-12-31") ||
+    a.status.localeCompare(b.status) ||
+    a.word.localeCompare(b.word) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+function getWordQueueKey(word: VocabWord): string {
+  return `${word.language}::${word.word.trim().toLowerCase()}`;
+}
+
+function uniqueWordsByIdentity(words: VocabWord[]): VocabWord[] {
+  const seenKeys = new Set<string>();
+  const uniqueWords: VocabWord[] = [];
+
+  words.forEach((word) => {
+    const key = getWordQueueKey(word);
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      uniqueWords.push(word);
+    }
+  });
+
+  return uniqueWords;
+}
+
 export function VocabApp() {
-  const [state, setState] = useState<StoredVocabState>({ words: [], reviewLog: [] });
+  const [state, setState] = useState<StoredVocabState>({
+    words: [],
+    reviewLog: [],
+    settings: {
+      dailyNewLimit: 40
+    }
+  });
   const [view, setView] = useState<ViewKey>("review");
   const [isReady, setIsReady] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   const [search, setSearch] = useState("");
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [onlyDue, setOnlyDue] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | WordStatus>("all");
+  const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>("all");
   const [dayFilter, setDayFilter] = useState("");
   const [themeFilter, setThemeFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
@@ -138,18 +174,43 @@ export function VocabApp() {
 
   const today = toDateKey();
 
-  const dueWords = useMemo(() => {
-    return state.words
-      .filter((word) => isDueTodayOrEarlier(word.dueDate, today))
-      .sort((a, b) => {
-        if (a.dueDate !== b.dueDate) {
-          return a.dueDate.localeCompare(b.dueDate);
-        }
-        return a.updatedAt.localeCompare(b.updatedAt);
-      });
-  }, [state.words, today]);
+  const todayLogs = useMemo(() => state.reviewLog.filter((item) => item.date === today), [state.reviewLog, today]);
+  const reviewedWordIdsToday = useMemo(() => new Set(todayLogs.map((item) => item.wordId)), [todayLogs]);
+  const reviewedWordKeysToday = useMemo(() => {
+    const reviewedIds = reviewedWordIdsToday;
+    return new Set(state.words.filter((word) => reviewedIds.has(word.id)).map(getWordQueueKey));
+  }, [reviewedWordIdsToday, state.words]);
 
-  const currentWord = dueWords[0];
+  const reviewDueWords = useMemo(() => {
+    return state.words
+      .filter(
+        (word) =>
+          (word.status === "learning" || word.status === "review") &&
+          Boolean(word.dueDate) &&
+          isDueTodayOrEarlier(word.dueDate || "", today) &&
+          !reviewedWordIdsToday.has(word.id) &&
+          !reviewedWordKeysToday.has(getWordQueueKey(word))
+      )
+      .sort(compareWordsDeterministically);
+  }, [reviewedWordIdsToday, reviewedWordKeysToday, state.words, today]);
+
+  const todayNewWords = useMemo(() => {
+    return state.words
+      .filter((word) => {
+        if (word.status !== "new") {
+          return false;
+        }
+
+        const plannedToday = Boolean(word.planDate && isDueTodayOrEarlier(word.planDate, today));
+        const dueToday = Boolean(word.dueDate && isDueTodayOrEarlier(word.dueDate, today));
+        return (plannedToday || dueToday) && !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word));
+      })
+      .sort(compareWordsDeterministically)
+      .slice(0, state.settings.dailyNewLimit);
+  }, [reviewedWordIdsToday, reviewedWordKeysToday, state.settings.dailyNewLimit, state.words, today]);
+
+  const todayQueue = useMemo(() => uniqueWordsByIdentity([...reviewDueWords, ...todayNewWords]), [reviewDueWords, todayNewWords]);
+  const currentWord = todayQueue[0];
 
   const filteredWords = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -157,20 +218,47 @@ export function VocabApp() {
     return state.words
       .filter((word) => {
         const matchesFavorite = onlyFavorites ? word.isFavorite : true;
-        const matchesDue = onlyDue ? isDueTodayOrEarlier(word.dueDate, today) : true;
+        const isTodayDue = Boolean(
+          (word.dueDate && isDueTodayOrEarlier(word.dueDate, today)) ||
+            (word.status === "new" && word.planDate && isDueTodayOrEarlier(word.planDate, today))
+        );
+        const matchesDue = onlyDue ? isTodayDue : true;
+        const matchesStatus = statusFilter === "all" ? true : word.status === statusFilter;
+        const scheduledDate = word.dueDate || word.planDate;
+        const matchesDueDate =
+          dueDateFilter === "all"
+            ? true
+            : dueDateFilter === "today"
+              ? isTodayDue
+              : dueDateFilter === "future"
+                ? Boolean(scheduledDate && scheduledDate > today)
+                : !word.dueDate && !word.planDate;
         const matchesDay = dayFilter ? word.studyDay === dayFilter : true;
         const matchesTheme = themeFilter ? word.theme === themeFilter : true;
         const matchesTag = tagFilter ? word.tags.includes(tagFilter) : true;
         const matchesSearch = query
-          ? [word.word, word.zhMeaning, word.esMeaning, word.enMeaning, word.example, word.notes, word.theme, word.studyDay, word.planDate, word.tags.join(" ")]
+          ? [
+              word.word,
+              word.zhMeaning,
+              word.esMeaning,
+              word.enMeaning,
+              word.example,
+              word.notes,
+              word.theme,
+              word.studyDay,
+              word.planDate || "",
+              word.dueDate || "",
+              word.status,
+              word.tags.join(" ")
+            ]
               .join(" ")
               .toLowerCase()
               .includes(query)
           : true;
-        return matchesFavorite && matchesDue && matchesDay && matchesTheme && matchesTag && matchesSearch;
+        return matchesFavorite && matchesDue && matchesStatus && matchesDueDate && matchesDay && matchesTheme && matchesTag && matchesSearch;
       })
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.word.localeCompare(b.word));
-  }, [dayFilter, onlyDue, onlyFavorites, search, state.words, tagFilter, themeFilter, today]);
+  }, [dayFilter, dueDateFilter, onlyDue, onlyFavorites, search, state.words, statusFilter, tagFilter, themeFilter, today]);
 
   const filterOptions = useMemo(() => {
     const days = new Set<string>();
@@ -194,8 +282,7 @@ export function VocabApp() {
     };
   }, [state.words]);
 
-  const todayLogs = state.reviewLog.filter((item) => item.date === today);
-  const reviewedWordCountToday = new Set(todayLogs.map((item) => item.wordId)).size;
+  const reviewedWordCountToday = reviewedWordIdsToday.size;
   const ratingCounts = todayLogs.reduce(
     (result, item) => {
       result[item.rating] += 1;
@@ -211,16 +298,33 @@ export function VocabApp() {
     }));
   }
 
+  function updateDailyNewLimit(dailyNewLimit: number) {
+    setState((current) => ({
+      ...current,
+      settings: {
+        ...current.settings,
+        dailyNewLimit
+      }
+    }));
+  }
+
   function handleReview(rating: ReviewRating) {
     if (!currentWord) {
       return;
     }
 
     const reviewedWord = applyReview(currentWord, rating);
-    setState((current) => ({
-      words: current.words.map((word) => (word.id === reviewedWord.id ? reviewedWord : word)),
-      reviewLog: [...current.reviewLog, createReviewLogItem(currentWord.id, rating)]
-    }));
+    setState((current) => {
+      if (current.reviewLog.some((item) => item.wordId === currentWord.id && item.date === today)) {
+        return current;
+      }
+
+      return {
+        ...current,
+        words: current.words.map((word) => (word.id === reviewedWord.id ? reviewedWord : word)),
+        reviewLog: [...current.reviewLog, createReviewLogItem(currentWord.id, rating)]
+      };
+    });
     setShowAnswer(false);
   }
 
@@ -299,7 +403,6 @@ export function VocabApp() {
       notes: form.notes.trim(),
       theme: "",
       studyDay: "",
-      planDate: "",
       tags: [],
       ...createDefaultMemoryFields(),
       createdAt: now,
@@ -323,6 +426,8 @@ export function VocabApp() {
       setSearch("");
       setOnlyFavorites(false);
       setOnlyDue(false);
+      setStatusFilter("all");
+      setDueDateFilter("all");
       setDayFilter("");
       setThemeFilter("");
       setTagFilter("");
@@ -363,8 +468,8 @@ export function VocabApp() {
           <h1>背单词</h1>
         </div>
         <div className="today-pill">
-          <span>{dueWords.length}</span>
-          <small>待复习</small>
+          <span>{todayQueue.length}</span>
+          <small>今日任务</small>
         </div>
       </header>
 
@@ -374,7 +479,9 @@ export function VocabApp() {
         {view === "review" ? (
           <ReviewScreen
             word={currentWord}
-            dueCount={dueWords.length}
+            dueCount={todayQueue.length}
+            reviewDueCount={reviewDueWords.length}
+            newCount={todayNewWords.length}
             showAnswer={showAnswer}
             onShowAnswer={() => setShowAnswer(true)}
             onSpeak={speak}
@@ -390,6 +497,8 @@ export function VocabApp() {
             search={search}
             onlyFavorites={onlyFavorites}
             onlyDue={onlyDue}
+            statusFilter={statusFilter}
+            dueDateFilter={dueDateFilter}
             dayFilter={dayFilter}
             themeFilter={themeFilter}
             tagFilter={tagFilter}
@@ -399,6 +508,8 @@ export function VocabApp() {
             onSearch={setSearch}
             onToggleOnlyFavorites={() => setOnlyFavorites((value) => !value)}
             onToggleOnlyDue={() => setOnlyDue((value) => !value)}
+            onStatusFilter={setStatusFilter}
+            onDueDateFilter={setDueDateFilter}
             onDayFilter={setDayFilter}
             onThemeFilter={setThemeFilter}
             onTagFilter={setTagFilter}
@@ -415,7 +526,8 @@ export function VocabApp() {
         {view === "stats" ? (
           <StatsScreen
             totalWords={state.words.length}
-            dueCount={dueWords.length}
+            dueCount={reviewDueWords.length}
+            newCount={todayNewWords.length}
             reviewedWordCountToday={reviewedWordCountToday}
             ratingCounts={ratingCounts}
             favoriteCount={state.words.filter((word) => word.isFavorite).length}
@@ -425,10 +537,12 @@ export function VocabApp() {
         {view === "settings" ? (
           <SettingsScreen
             state={state}
+            dailyNewLimit={state.settings.dailyNewLimit}
             voices={voices}
             speechSettings={speechSettings}
             onSpeechSettingsChange={updateSpeechSettings}
             onTestCatalanVoice={handleTestCatalanVoice}
+            onDailyNewLimitChange={updateDailyNewLimit}
             onReset={resetAllData}
             onImport={handleImport}
             importInputRef={importInputRef}
@@ -459,6 +573,8 @@ export function VocabApp() {
 function ReviewScreen({
   word,
   dueCount,
+  reviewDueCount,
+  newCount,
   showAnswer,
   onShowAnswer,
   onSpeak,
@@ -468,6 +584,8 @@ function ReviewScreen({
 }: {
   word?: VocabWord;
   dueCount: number;
+  reviewDueCount: number;
+  newCount: number;
   showAnswer: boolean;
   onShowAnswer: () => void;
   onSpeak: (text: string, language: LanguageCode) => void;
@@ -492,6 +610,7 @@ function ReviewScreen({
     <div className="review-layout">
       <div className="review-meta">
         <span>今日还剩 {dueCount} 个</span>
+        <span>复习 {reviewDueCount} · 新词 {newCount}</span>
         <span>{languageNames[word.language]}</span>
       </div>
 
@@ -561,6 +680,12 @@ function ReviewScreen({
               <span className="field-label">备注</span>
               <p className="muted">{word.notes || "暂无备注"}</p>
             </div>
+            <div>
+              <span className="field-label">记忆状态</span>
+              <p className="muted">
+                {word.status} · 计划 {word.planDate || "未安排"} · 下次 {word.dueDate || "未安排"} · 连续 {word.repetitions} · 间隔 {word.intervalDays} 天
+              </p>
+            </div>
           </div>
         )}
       </article>
@@ -587,6 +712,8 @@ function LibraryScreen({
   search,
   onlyFavorites,
   onlyDue,
+  statusFilter,
+  dueDateFilter,
   dayFilter,
   themeFilter,
   tagFilter,
@@ -596,6 +723,8 @@ function LibraryScreen({
   onSearch,
   onToggleOnlyFavorites,
   onToggleOnlyDue,
+  onStatusFilter,
+  onDueDateFilter,
   onDayFilter,
   onThemeFilter,
   onTagFilter,
@@ -607,6 +736,8 @@ function LibraryScreen({
   search: string;
   onlyFavorites: boolean;
   onlyDue: boolean;
+  statusFilter: "all" | WordStatus;
+  dueDateFilter: DueDateFilter;
   dayFilter: string;
   themeFilter: string;
   tagFilter: string;
@@ -616,6 +747,8 @@ function LibraryScreen({
   onSearch: (value: string) => void;
   onToggleOnlyFavorites: () => void;
   onToggleOnlyDue: () => void;
+  onStatusFilter: (value: "all" | WordStatus) => void;
+  onDueDateFilter: (value: DueDateFilter) => void;
   onDayFilter: (value: string) => void;
   onThemeFilter: (value: string) => void;
   onTagFilter: (value: string) => void;
@@ -643,6 +776,20 @@ function LibraryScreen({
           <button className={onlyDue ? "filter-button active" : "filter-button"} type="button" onClick={onToggleOnlyDue}>
             今日待复习
           </button>
+        </div>
+        <div className="filter-grid">
+          <select className="text-input" value={statusFilter} onChange={(event) => onStatusFilter(event.target.value as "all" | WordStatus)}>
+            <option value="all">全部 status</option>
+            <option value="new">new</option>
+            <option value="learning">learning</option>
+            <option value="review">review</option>
+          </select>
+          <select className="text-input" value={dueDateFilter} onChange={(event) => onDueDateFilter(event.target.value as DueDateFilter)}>
+            <option value="all">全部 dueDate</option>
+            <option value="today">今日到期</option>
+            <option value="future">未来</option>
+            <option value="unscheduled">未安排</option>
+          </select>
         </div>
         <div className="filter-grid">
           <select className="text-input" value={dayFilter} onChange={(event) => onDayFilter(event.target.value)}>
@@ -738,7 +885,11 @@ function LibraryScreen({
               <button className="ghost-button" type="button" onClick={() => onSpeak(word.word, word.language)}>
                 单词发音
               </button>
-              <span className="due-chip">下次 {word.dueDate}</span>
+              <span className="due-chip">{word.status}</span>
+              <span className="due-chip">计划 {word.planDate || "未安排"}</span>
+              <span className="due-chip">下次 {word.dueDate || "未安排"}</span>
+              <span className="due-chip">连续 {word.repetitions}</span>
+              <span className="due-chip">间隔 {word.intervalDays} 天</span>
             </div>
           </article>
         ))}
@@ -833,12 +984,14 @@ function AddScreen({
 function StatsScreen({
   totalWords,
   dueCount,
+  newCount,
   reviewedWordCountToday,
   ratingCounts,
   favoriteCount
 }: {
   totalWords: number;
   dueCount: number;
+  newCount: number;
   reviewedWordCountToday: number;
   ratingCounts: Record<ReviewRating, number>;
   favoriteCount: number;
@@ -846,7 +999,8 @@ function StatsScreen({
   return (
     <div className="stats-grid">
       <StatCard label="今日待复习" value={dueCount} />
-      <StatCard label="今日已复习" value={reviewedWordCountToday} />
+      <StatCard label="今日新词" value={newCount} />
+      <StatCard label="已完成" value={reviewedWordCountToday} />
       <StatCard label="认识" value={ratingCounts.known} />
       <StatCard label="模糊" value={ratingCounts.fuzzy} />
       <StatCard label="不认识" value={ratingCounts.unknown} />
@@ -867,19 +1021,23 @@ function StatCard({ label, value, wide = false }: { label: string; value: number
 
 function SettingsScreen({
   state,
+  dailyNewLimit,
   voices,
   speechSettings,
   onSpeechSettingsChange,
   onTestCatalanVoice,
+  onDailyNewLimitChange,
   onReset,
   onImport,
   importInputRef
 }: {
   state: StoredVocabState;
+  dailyNewLimit: number;
   voices: SpeechSynthesisVoice[];
   speechSettings: SpeechSettings;
   onSpeechSettingsChange: (settings: SpeechSettings) => void;
   onTestCatalanVoice: () => void;
+  onDailyNewLimitChange: (dailyNewLimit: number) => void;
   onReset: () => void;
   onImport: () => void;
   importInputRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -887,6 +1045,7 @@ function SettingsScreen({
   const exportedText = exportState(state);
   const nextReviewDate = state.words
     .map((word) => word.dueDate)
+    .filter((date): date is string => Boolean(date))
     .sort((a, b) => a.localeCompare(b))[0];
   const selectedVoice = findSelectedVoice(voices, speechSettings);
   const recommendedVoice = findRecommendedCatalanVoice(voices);
@@ -902,8 +1061,30 @@ function SettingsScreen({
         <div className="settings-list">
           <span>加泰语发音：ca-ES</span>
           <span>西班牙语发音：es-ES</span>
+          <span>每日新词上限：{dailyNewLimit}</span>
           <span>下一次复习：{nextReviewDate || addDaysToDateKey(0)}</span>
         </div>
+      </section>
+
+      <section>
+        <h2>复习计划</h2>
+        <label>
+          每日新词上限
+          <input
+            className="text-input"
+            type="number"
+            min={1}
+            max={200}
+            value={dailyNewLimit}
+            onChange={(event) => {
+              const nextValue = Number(event.target.value);
+              if (!Number.isNaN(nextValue)) {
+                onDailyNewLimitChange(Math.min(200, Math.max(1, Math.round(nextValue))));
+              }
+            }}
+          />
+        </label>
+        <p>到期复习词不受这个限制；这个数字只限制每天从计划表里推进多少个未学习新词。</p>
       </section>
 
       <section>

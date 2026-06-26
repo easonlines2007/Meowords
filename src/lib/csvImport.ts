@@ -107,6 +107,7 @@ export function importAnkiCsv(
     }
 
     const now = new Date().toISOString();
+    const planDate = row.date || null;
     importedWords.push({
       id: createId(),
       language: "ca",
@@ -120,9 +121,17 @@ export function importAnkiCsv(
       notes: row.theme ? `主题：${row.theme}` : "",
       theme: row.theme || "",
       studyDay: row.day || "",
-      planDate: row.date || "",
       tags: parseTags(row.tags || ""),
       ...createDefaultMemoryFields(),
+      status: "new",
+      planDate,
+      firstLearnedAt: null,
+      dueDate: planDate,
+      repetitions: 0,
+      intervalDays: 0,
+      easeFactor: 2.5,
+      lapses: 0,
+      lastReviewedAt: null,
       createdAt: now,
       updatedAt: now
     });
