@@ -8,6 +8,7 @@ export interface SpeechSettings {
   catalanVoiceLang: string;
   rate: SpeechRate;
   allowCatalanFallback: boolean;
+  autoSpeak: boolean;
 }
 
 export interface SpeakResult {
@@ -33,7 +34,8 @@ export const defaultSpeechSettings: SpeechSettings = {
   catalanVoiceName: "",
   catalanVoiceLang: "",
   rate: 1,
-  allowCatalanFallback: false
+  allowCatalanFallback: false,
+  autoSpeak: true
 };
 
 export function loadSpeechSettings(): SpeechSettings {
@@ -65,7 +67,8 @@ export function normalizeSpeechSettings(settings: Partial<SpeechSettings>): Spee
     catalanVoiceName: settings.catalanVoiceName || "",
     catalanVoiceLang: settings.catalanVoiceLang || "",
     rate,
-    allowCatalanFallback: Boolean(settings.allowCatalanFallback)
+    allowCatalanFallback: Boolean(settings.allowCatalanFallback),
+    autoSpeak: settings.autoSpeak !== false
   };
 }
 
@@ -162,6 +165,17 @@ function getLanguageTag(language: LanguageCode): string {
   return language;
 }
 
+function findSpanishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  return (
+    voices.find((voice) => voice.lang.toLowerCase() === "es-es") ||
+    voices.find((voice) => voice.lang.toLowerCase().startsWith("es"))
+  );
+}
+
+function findSystemDefaultVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  return voices.find((voice) => voice.default) || voices[0];
+}
+
 export function speakText(
   text: string,
   language: LanguageCode,
@@ -184,20 +198,15 @@ export function speakText(
   if (isCatalanLanguage(language)) {
     voice = selectedCatalanVoice || findRecommendedCatalanVoice(voices);
 
-    if (!voice && !settings.allowCatalanFallback) {
-      return {
-        ok: false,
-        warning: "当前浏览器没有检测到加泰语语音，请检查系统是否已安装 Catalan/Català 语音。"
-      };
-    }
-
-    if (!voice && settings.allowCatalanFallback) {
-      warning = "当前设备没有安装加泰语语音，可能会使用西班牙语或系统默认语音，发音不够标准。";
+    if (!voice) {
+      voice = findSpanishVoice(voices) || findSystemDefaultVoice(voices);
+      warning = "当前设备无加泰语语音，已使用西班牙语或系统默认语音。";
     }
   } else {
     voice =
       voices.find((item) => item.lang.toLowerCase() === normalizedLanguage.toLowerCase()) ||
-      voices.find((item) => item.lang.toLowerCase().startsWith(normalizedLanguage.slice(0, 2).toLowerCase()));
+      voices.find((item) => item.lang.toLowerCase().startsWith(normalizedLanguage.slice(0, 2).toLowerCase())) ||
+      findSystemDefaultVoice(voices);
   }
 
   utterance.lang = normalizedLanguage;

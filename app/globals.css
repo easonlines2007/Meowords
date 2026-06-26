@@ -132,7 +132,8 @@ textarea:focus-visible {
 .review-layout,
 .stack,
 .settings-panel,
-.form-panel {
+.form-panel,
+.login-panel {
   display: grid;
   gap: 14px;
 }
@@ -147,6 +148,7 @@ textarea:focus-visible {
 .word-card,
 .search-panel,
 .form-panel,
+.login-panel,
 .settings-panel section,
 .stat-card,
 .empty-state {
@@ -162,11 +164,17 @@ textarea:focus-visible {
 }
 
 .review-card {
-  min-height: 430px;
+  min-height: min(70dvh, 520px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
+}
+
+.card-priority-zone {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
 }
 
 .favorite-button {
@@ -191,7 +199,7 @@ textarea:focus-visible {
 
 .word-title {
   margin: 4px 0 6px;
-  font-size: 54px;
+  font-size: 48px;
   line-height: 1.05;
   overflow-wrap: anywhere;
 }
@@ -208,6 +216,10 @@ textarea:focus-visible {
   justify-content: center;
   gap: 10px;
   margin-top: 22px;
+}
+
+.primary-audio-row {
+  margin-top: 6px;
 }
 
 .primary-button,
@@ -238,7 +250,7 @@ textarea:focus-visible {
 
 .reveal-button {
   width: 100%;
-  margin-top: 28px;
+  margin-top: 16px;
 }
 
 .secondary-button {
@@ -309,6 +321,14 @@ textarea:focus-visible {
 .rating-button {
   min-height: 58px;
   color: #ffffff;
+}
+
+.priority-rating-row {
+  margin-top: 10px;
+}
+
+.inline-audio-button {
+  margin-top: 10px;
 }
 
 .rating-button.unknown {
@@ -475,8 +495,31 @@ textarea.text-input {
 }
 
 .form-panel,
+.login-panel,
 .settings-panel section {
   padding: 18px;
+}
+
+.login-panel {
+  width: min(100%, 430px);
+}
+
+.login-panel h1 {
+  margin: 0;
+  font-size: 30px;
+}
+
+.login-panel label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.settings-action-button {
+  width: 100%;
+  margin-top: 14px;
 }
 
 .settings-panel p {

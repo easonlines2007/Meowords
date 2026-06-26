@@ -108,7 +108,7 @@ day,date,theme,catalan,zh,es,en,tags
 
 ## 部署到 Vercel 并在手机长期使用
 
-第一阶段不加登录、不加数据库、不加云同步，也不使用 OpenAI API。网站部署到 Vercel 后，即使 Mac 关机，手机也能通过 Vercel 的 HTTPS 链接访问；但学习数据仍然只保存在当前手机浏览器的 localStorage 里。
+网站部署到 Vercel 后，即使 Mac 关机，手机也能通过 Vercel 的 HTTPS 链接访问。配置 Supabase 后，学习数据会同步到云端；未配置或临时离线时，localStorage 会作为本地缓存和 fallback。
 
 ### 1. 本地检查
 
@@ -154,9 +154,47 @@ Vercel 会根据 `package.json` 和 `pnpm-lock.yaml` 识别 pnpm 项目。部署
 
 以后 Mac 不开机也能访问；只要 Vercel 项目在线、手机有网络，就可以打开这个背单词 App。PWA 会缓存基础页面，网络短暂不可用时也尽量能打开已有页面。
 
+## Supabase 免费云同步
+
+项目支持 Supabase Free Plan：
+
+- Supabase Auth：Email Magic Link 登录
+- Supabase Postgres：同步词库和复习记录
+- localStorage：作为本地缓存和离线 fallback
+
+### 1. 创建 Supabase 项目
+
+1. 打开 [Supabase](https://supabase.com)。
+2. 创建一个 Free Plan 项目。
+3. 在 SQL Editor 执行 `supabase/schema.sql`。
+4. 在 Authentication -> URL Configuration 里加入你的 Vercel 域名。
+5. 在 Project Settings -> API 复制：
+   - Project URL
+   - anon public key
+
+### 2. 本地环境变量
+
+复制 `.env.example` 为 `.env.local`，填入：
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=你的 Supabase Project URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=你的 Supabase anon public key
+```
+
+### 3. Vercel 环境变量
+
+在 Vercel 项目 Settings -> Environment Variables 添加同样两个变量：
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+```
+
+重新部署后，未登录时会显示 Email Magic Link 登录页。首次登录会把旧 localStorage 数据上传到 Supabase，并写入本地迁移标记，避免重复导入。
+
 ## 数据说明
 
-所有数据都保存在当前浏览器的 localStorage 里：
+配置 Supabase 并登录后，学习数据以 Supabase 为主数据源，localStorage 只作为本地缓存和离线 fallback：
 
 - 复习进度
 - 收藏重点词
@@ -165,9 +203,9 @@ Vercel 会根据 `package.json` 和 `pnpm-lock.yaml` 识别 pnpm 项目。部署
 - 语音设置
 - CSV 导入的词库
 
-部署到 Vercel 后也是同样逻辑：数据保存在当前手机浏览器里，不是保存在 Vercel 数据库里。不同设备之间不会自动同步；换浏览器、清除浏览器数据、换手机，数据都可能丢失。可以在“设置”页复制备份 JSON，再在新设备导入。
+登录后启动流程是：Supabase 拉取云端数据 -> 与本地缓存按 `updatedAt` 合并 -> 写回 localStorage。复习、收藏、添加、导入等本地操作会先更新页面，再异步同步到 Supabase。
 
-以后如果要多设备同步，需要再增加 Supabase、Firebase 或其他后端服务。本阶段不会加入后端或云数据库。
+如果没有配置 Supabase 环境变量，App 会停留在登录配置提示页。语音设置仍保存在 localStorage；词库和复习记录同步到 Supabase。
 
 ## 复习算法
 
