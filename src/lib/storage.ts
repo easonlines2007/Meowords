@@ -63,19 +63,19 @@ function normalizeDate(value: unknown): string | null {
 }
 
 function normalizeStatus(value: unknown, repetitions: number): WordStatus {
-  if (value === "new" || value === "learning" || value === "review") {
+  if (value === "learning" || value === "review" || value === "mastered") {
     return value;
+  }
+
+  if (value === "new") {
+    return "learning";
   }
 
   if (repetitions >= 3) {
     return "review";
   }
 
-  if (repetitions >= 1) {
-    return "learning";
-  }
-
-  return "new";
+  return "learning";
 }
 
 function normalizeDailyNewLimit(value: unknown): number {
@@ -84,6 +84,10 @@ function normalizeDailyNewLimit(value: unknown): number {
   }
 
   return Math.min(200, Math.max(1, Math.round(value)));
+}
+
+function normalizeNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
 function normalizeStringArray(value: unknown): string[] {
@@ -96,18 +100,32 @@ function normalizeStringArray(value: unknown): string[] {
 
 export function normalizeWord(rawWord: Partial<VocabWord> & Record<string, unknown>, index = 0): VocabWord {
   const now = new Date().toISOString();
+  const rawRecord = rawWord as Record<string, unknown>;
   const word = typeof rawWord.word === "string" ? rawWord.word : "";
   const language = normalizeLanguage(rawWord.language);
-  const hadStatus = rawWord.status === "new" || rawWord.status === "learning" || rawWord.status === "review";
+  const firstLearnedAt = normalizeDate(rawWord.firstLearnedAt);
+  const rawStatusValue = rawRecord.status;
+  const rawStatus = typeof rawStatusValue === "string" ? rawStatusValue : "";
+  const hasExplicitStatus =
+    rawStatus === "new" || rawStatus === "learning" || rawStatus === "review" || rawStatus === "mastered";
   const rawPlanDate = normalizeDate(rawWord.planDate);
   const rawDueDate = normalizeDate(rawWord.dueDate);
+  const rawNextReview = normalizeDate(rawWord.nextReview);
   const repetitions = typeof rawWord.repetitions === "number" ? rawWord.repetitions : 0;
-  const status = rawPlanDate && !hadStatus ? "new" : normalizeStatus(rawWord.status, repetitions);
+  const shouldResetUnlearnedSchedule = Boolean(
+    rawPlanDate &&
+      (!hasExplicitStatus ||
+        ((rawStatus === "new" || rawStatus === "learning") && !firstLearnedAt && repetitions <= 0))
+  );
+  const status = normalizeStatus(rawWord.status, repetitions);
   const planDate = rawPlanDate;
-  const dueDate = rawPlanDate && !hadStatus ? rawPlanDate : rawDueDate;
-  const migratedRepetitions = rawPlanDate && !hadStatus ? 0 : repetitions;
-  const migratedIntervalDays = rawPlanDate && !hadStatus ? 0 : typeof rawWord.intervalDays === "number" ? rawWord.intervalDays : 0;
-  const migratedEaseFactor = rawPlanDate && !hadStatus ? 2.5 : typeof rawWord.easeFactor === "number" ? rawWord.easeFactor : 2.5;
+  const scheduledReviewDate = shouldResetUnlearnedSchedule ? rawPlanDate : rawNextReview || rawDueDate;
+  const dueDate = status === "mastered" ? null : scheduledReviewDate;
+  const nextReview = status === "mastered" ? null : scheduledReviewDate;
+  const migratedRepetitions = shouldResetUnlearnedSchedule ? 0 : repetitions;
+  const legacyInterval = normalizeNumber(rawWord.intervalDays, 0);
+  const migratedInterval = shouldResetUnlearnedSchedule ? 0 : normalizeNumber(rawWord.interval, legacyInterval);
+  const migratedEaseFactor = shouldResetUnlearnedSchedule ? 2.3 : normalizeNumber(rawWord.easeFactor, 2.3);
 
   return {
     id: typeof rawWord.id === "string" && rawWord.id ? rawWord.id : `normalized-${index}-${now}`,
@@ -137,13 +155,15 @@ export function normalizeWord(rawWord: Partial<VocabWord> & Record<string, unkno
     studyDay: typeof rawWord.studyDay === "string" ? rawWord.studyDay : "",
     status,
     planDate,
-    firstLearnedAt: normalizeDate(rawWord.firstLearnedAt),
+    firstLearnedAt,
     dueDate,
+    nextReview,
     lapses: typeof rawWord.lapses === "number" ? rawWord.lapses : 0,
     lastReviewedAt: normalizeDate(rawWord.lastReviewedAt),
     tags: normalizeTags(rawWord.tags),
     easeFactor: migratedEaseFactor,
-    intervalDays: migratedIntervalDays,
+    interval: migratedInterval,
+    intervalDays: migratedInterval,
     repetitions: migratedRepetitions,
     isFavorite: Boolean(rawWord.isFavorite),
     createdAt: typeof rawWord.createdAt === "string" ? rawWord.createdAt : now,

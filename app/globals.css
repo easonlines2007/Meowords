@@ -312,7 +312,7 @@ textarea:focus-visible {
 
 .rating-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -339,6 +339,10 @@ textarea:focus-visible {
 
 .rating-button.known {
   background: var(--green);
+}
+
+.rating-button.mastered {
+  background: var(--blue);
 }
 
 .empty-state {

@@ -1,7 +1,7 @@
 export type LanguageCode = "ca" | "ca-ES" | "es-ES";
 
-export type ReviewRating = "known" | "fuzzy" | "unknown";
-export type WordStatus = "new" | "learning" | "review";
+export type ReviewRating = "known" | "fuzzy" | "unknown" | "mastered";
+export type WordStatus = "learning" | "review" | "mastered";
 export type DueDateFilter = "all" | "today" | "future" | "unscheduled";
 
 export type ViewKey = "review" | "library" | "add" | "stats" | "settings";
@@ -23,10 +23,12 @@ export interface VocabWord {
   planDate: string | null;
   firstLearnedAt: string | null;
   dueDate: string | null;
+  nextReview: string | null;
   lapses: number;
   lastReviewedAt: string | null;
   tags: string[];
   easeFactor: number;
+  interval: number;
   intervalDays: number;
   repetitions: number;
   isFavorite: boolean;

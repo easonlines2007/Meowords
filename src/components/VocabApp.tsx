@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { DueDateFilter, LanguageCode, ReviewLogItem, ReviewRating, StoredVocabState, ViewKey, VocabWord, WordStatus } from "@/types/vocab";
 import { addDaysToDateKey, isDueTodayOrEarlier, toDateKey } from "@/lib/date";
-import { applyReview, createDefaultMemoryFields } from "@/lib/review";
+import { applyReview, createDefaultMemoryFields, markWordMastered } from "@/lib/review";
 import {
   createInitialState,
   createReviewLogItem,
@@ -60,7 +60,7 @@ function createBrowserId(prefix: string): string {
 
 function compareWordsDeterministically(a: VocabWord, b: VocabWord): number {
   return (
-    (a.dueDate || a.planDate || "9999-12-31").localeCompare(b.dueDate || b.planDate || "9999-12-31") ||
+    (a.nextReview || a.dueDate || a.planDate || "9999-12-31").localeCompare(b.nextReview || b.dueDate || b.planDate || "9999-12-31") ||
     a.status.localeCompare(b.status) ||
     a.word.localeCompare(b.word) ||
     a.id.localeCompare(b.id)
@@ -107,12 +107,13 @@ function buildDailyNewQueueIds(words: VocabWord[], reviewLog: ReviewLogItem[], t
   return uniqueWordsByIdentity(
     words
       .filter((word) => {
-        if (word.status !== "new") {
+        if (word.status === "mastered" || word.firstLearnedAt) {
           return false;
         }
 
         const plannedToday = Boolean(word.planDate && isDueTodayOrEarlier(word.planDate, today));
-        const dueToday = Boolean(word.dueDate && isDueTodayOrEarlier(word.dueDate, today));
+        const reviewDate = word.nextReview || word.dueDate;
+        const dueToday = Boolean(reviewDate && isDueTodayOrEarlier(reviewDate, today));
         return (plannedToday || dueToday) && !todayReviewedIds.has(word.id) && !todayReviewedKeys.has(getWordQueueKey(word));
       })
       .sort(compareWordsDeterministically)
@@ -246,12 +247,18 @@ export function VocabApp() {
   const reviewDueWords = useMemo(() => {
     return state.words
       .filter(
-        (word) =>
-          (word.status === "learning" || word.status === "review") &&
-          Boolean(word.dueDate) &&
-          isDueTodayOrEarlier(word.dueDate || "", today) &&
-          !reviewedWordIdsToday.has(word.id) &&
-          !reviewedWordKeysToday.has(getWordQueueKey(word))
+        (word) => {
+          const reviewDate = word.nextReview || word.dueDate;
+
+          return (
+            Boolean(word.firstLearnedAt) &&
+            word.status !== "mastered" &&
+            Boolean(reviewDate) &&
+            isDueTodayOrEarlier(reviewDate || "", today) &&
+            !reviewedWordIdsToday.has(word.id) &&
+            !reviewedWordKeysToday.has(getWordQueueKey(word))
+          );
+        }
       )
       .sort(compareWordsDeterministically);
   }, [reviewedWordIdsToday, reviewedWordKeysToday, state.words, today]);
@@ -274,7 +281,11 @@ export function VocabApp() {
 
   const todayNewWords = useMemo(() => {
     return plannedTodayNewWords.filter(
-      (word) => word.status === "new" && !reviewedWordIdsToday.has(word.id) && !reviewedWordKeysToday.has(getWordQueueKey(word))
+      (word) =>
+        !word.firstLearnedAt &&
+        word.status !== "mastered" &&
+        !reviewedWordIdsToday.has(word.id) &&
+        !reviewedWordKeysToday.has(getWordQueueKey(word))
     );
   }, [plannedTodayNewWords, reviewedWordIdsToday, reviewedWordKeysToday]);
 
@@ -313,13 +324,17 @@ export function VocabApp() {
     return state.words
       .filter((word) => {
         const matchesFavorite = onlyFavorites ? word.isFavorite : true;
-        const isTodayDue = Boolean(
-          (word.dueDate && isDueTodayOrEarlier(word.dueDate, today)) ||
-            (word.status === "new" && word.planDate && isDueTodayOrEarlier(word.planDate, today))
+        const reviewDate = word.nextReview || word.dueDate;
+        const isTodayReview = Boolean(word.firstLearnedAt && word.status !== "mastered" && reviewDate && isDueTodayOrEarlier(reviewDate, today));
+        const isTodayNew = Boolean(
+          !word.firstLearnedAt &&
+            word.status !== "mastered" &&
+            ((word.planDate && isDueTodayOrEarlier(word.planDate, today)) || (reviewDate && isDueTodayOrEarlier(reviewDate, today)))
         );
+        const isTodayDue = isTodayReview || isTodayNew;
         const matchesDue = onlyDue ? isTodayDue : true;
         const matchesStatus = statusFilter === "all" ? true : word.status === statusFilter;
-        const scheduledDate = word.dueDate || word.planDate;
+        const scheduledDate = word.nextReview || word.dueDate || word.planDate;
         const matchesDueDate =
           dueDateFilter === "all"
             ? true
@@ -327,7 +342,7 @@ export function VocabApp() {
               ? isTodayDue
               : dueDateFilter === "future"
                 ? Boolean(scheduledDate && scheduledDate > today)
-                : !word.dueDate && !word.planDate;
+                : !word.nextReview && !word.dueDate && !word.planDate;
         const matchesDay = dayFilter ? word.studyDay === dayFilter : true;
         const matchesTheme = themeFilter ? word.theme === themeFilter : true;
         const matchesTag = tagFilter ? word.tags.includes(tagFilter) : true;
@@ -342,7 +357,9 @@ export function VocabApp() {
               word.theme,
               word.studyDay,
               word.planDate || "",
+              word.nextReview || "",
               word.dueDate || "",
+              String(word.interval),
               word.status,
               word.tags.join(" ")
             ]
@@ -383,7 +400,7 @@ export function VocabApp() {
       result[item.rating] += 1;
       return result;
     },
-    { known: 0, fuzzy: 0, unknown: 0 } as Record<ReviewRating, number>
+    { known: 0, fuzzy: 0, unknown: 0, mastered: 0 } as Record<ReviewRating, number>
   );
 
   function updateWord(updatedWord: VocabWord) {
@@ -419,6 +436,32 @@ export function VocabApp() {
       const nextState = {
         ...current,
         words: current.words.map((word) => (word.id === reviewedWord.id ? reviewedWord : word)),
+        reviewLog: [...current.reviewLog, reviewLogItem]
+      };
+
+      saveStoredState(nextState);
+      return nextState;
+    });
+    setShowAnswer(false);
+  }
+
+  function handleMastered() {
+    if (!currentWord) {
+      return;
+    }
+
+    const masteredWord = markWordMastered(currentWord);
+    const reviewDate = toDateKey();
+    const reviewLogItem = createReviewLogItem(currentWord.id, "mastered");
+
+    setState((current) => {
+      if (current.reviewLog.some((item) => item.wordId === currentWord.id && item.date === reviewDate)) {
+        return current;
+      }
+
+      const nextState = {
+        ...current,
+        words: current.words.map((word) => (word.id === masteredWord.id ? masteredWord : word)),
         reviewLog: [...current.reviewLog, reviewLogItem]
       };
 
@@ -586,6 +629,7 @@ export function VocabApp() {
             onShowAnswer={() => setShowAnswer(true)}
             onSpeak={speak}
             onReview={handleReview}
+            onMastered={handleMastered}
             onGoLibrary={() => setView("library")}
             onToggleFavorite={toggleFavorite}
           />
@@ -679,6 +723,7 @@ function ReviewScreen({
   onShowAnswer,
   onSpeak,
   onReview,
+  onMastered,
   onGoLibrary,
   onToggleFavorite
 }: {
@@ -690,6 +735,7 @@ function ReviewScreen({
   onShowAnswer: () => void;
   onSpeak: (text: string, language: LanguageCode) => void;
   onReview: (rating: ReviewRating) => void;
+  onMastered: () => void;
   onGoLibrary: () => void;
   onToggleFavorite: (word: VocabWord) => void;
 }) {
@@ -745,6 +791,9 @@ function ReviewScreen({
             <button className="rating-button unknown" type="button" onClick={() => onReview("unknown")}>
               不认识
             </button>
+            <button className="rating-button mastered" type="button" onClick={onMastered}>
+              标熟
+            </button>
           </div>
         </div>
 
@@ -797,7 +846,7 @@ function ReviewScreen({
             <div>
               <span className="field-label">记忆状态</span>
               <p className="muted">
-                {word.status} · 计划 {word.planDate || "未安排"} · 下次 {word.dueDate || "未安排"} · 连续 {word.repetitions} · 间隔 {word.intervalDays} 天
+                {word.status} · 计划 {word.planDate || "未安排"} · 下次 {word.nextReview || word.dueDate || "未安排"} · 连续 {word.repetitions} · 间隔 {word.interval} 天
               </p>
             </div>
           </div>
@@ -880,9 +929,9 @@ function LibraryScreen({
         <div className="filter-grid">
           <select className="text-input" value={statusFilter} onChange={(event) => onStatusFilter(event.target.value as "all" | WordStatus)}>
             <option value="all">全部 status</option>
-            <option value="new">new</option>
             <option value="learning">learning</option>
             <option value="review">review</option>
+            <option value="mastered">mastered</option>
           </select>
           <select className="text-input" value={dueDateFilter} onChange={(event) => onDueDateFilter(event.target.value as DueDateFilter)}>
             <option value="all">全部 dueDate</option>
@@ -987,9 +1036,9 @@ function LibraryScreen({
               </button>
               <span className="due-chip">{word.status}</span>
               <span className="due-chip">计划 {word.planDate || "未安排"}</span>
-              <span className="due-chip">下次 {word.dueDate || "未安排"}</span>
+              <span className="due-chip">下次 {word.nextReview || word.dueDate || "未安排"}</span>
               <span className="due-chip">连续 {word.repetitions}</span>
-              <span className="due-chip">间隔 {word.intervalDays} 天</span>
+              <span className="due-chip">间隔 {word.interval} 天</span>
             </div>
           </article>
         ))}
@@ -1144,7 +1193,8 @@ function SettingsScreen({
 }) {
   const exportedText = exportState(state);
   const nextReviewDate = state.words
-    .map((word) => word.dueDate)
+    .filter((word) => word.status !== "mastered")
+    .map((word) => word.nextReview || word.dueDate)
     .filter((date): date is string => Boolean(date))
     .sort((a, b) => a.localeCompare(b))[0];
   const selectedVoice = findSelectedVoice(voices, speechSettings);
