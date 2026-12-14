@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChartColumn,
@@ -142,11 +142,16 @@ export function VocabApp() {
   const today = toDateKey(now);
   const scene = preview?.day === today ? preview.name : dailyScene(now);
   const sky = skyColors[scene];
-  const theme = view === "learn" && !mode ? sky : "#eae6ed";
-  useEffect(() => {
-    document.documentElement.style.setProperty("--sky", sky);
+  // Study wallpaper is composited at 50% over white. Match the iOS canvas before paint.
+  const theme = mode
+    ? sky.replace(/[0-9a-f]{2}/gi, (hex) => Math.round((parseInt(hex, 16) + 255) / 2).toString(16))
+    : view === "learn"
+      ? sky
+      : "#f6f5f7";
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--surface", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
-  }, [sky, theme]);
+  }, [theme]);
 
   if (error)
     return (
