@@ -141,3 +141,16 @@
     padding: 14px;
   }
 }
+
+/* iOS overlays light status icons on the wallpaper in standalone mode. */
+@media (display-mode: standalone) {
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(var(--safeTop) * 1.25);
+    background: linear-gradient(to bottom, #201b3f66 0%, #201b3f50 48%, transparent);
+    pointer-events: none;
+    z-index: 10;
+  }
+}
