@@ -1,3 +1,4 @@
+import { languageName } from "./language";
 import type { LanguageCode } from "@/types/vocab";
 
 export interface SpeechSettings {
@@ -7,6 +8,7 @@ export interface SpeechSettings {
   rate: number;
   allowCatalanFallback: boolean;
   autoSpeak: boolean;
+  voiceByLanguage?: Record<string, string>;
 }
 
 export const defaultSpeechSettings: SpeechSettings = {
@@ -23,11 +25,14 @@ export function getVoices() {
 }
 
 export function matches(voice: SpeechSynthesisVoice, lang: LanguageCode) {
-  return voice.lang.toLowerCase().split(/[-_]/)[0] === lang.slice(0, 2);
+  return voice.lang.toLowerCase().split(/[-_]/)[0] === lang.split("-")[0].toLowerCase();
 }
 
 export function selectVoice(voices: SpeechSynthesisVoice[], lang: LanguageCode, settings: SpeechSettings) {
   const valid = voices.filter((v) => matches(v, lang));
+  const preferredURI = settings.voiceByLanguage?.[lang];
+  const saved = valid.find((v) => preferredURI && v.voiceURI === preferredURI);
+  if (saved) return saved;
   if (lang === "ca-ES") {
     const manual =
       valid.find((v) => settings.catalanVoiceURI && v.voiceURI === settings.catalanVoiceURI) ??
@@ -36,7 +41,8 @@ export function selectVoice(voices: SpeechSynthesisVoice[], lang: LanguageCode, 
     if (preferred) return preferred;
     if (!valid.length && settings.allowCatalanFallback) return selectVoice(voices, "es-ES", settings);
   }
-  return valid.find((v) => v.lang === lang && v.localService) ?? valid.find((v) => v.lang === lang) ?? valid[0];
+  const exact = valid.filter((v) => v.lang.toLowerCase().replace(/_/g, "-") === lang.toLowerCase());
+  return exact.find((v) => v.localService) ?? exact[0] ?? valid.find((v) => v.localService) ?? valid[0];
 }
 
 export function stopSpeech() {
@@ -56,7 +62,7 @@ export function speak(
   }
   const voice = selectVoice(getVoices(), lang, settings);
   if (!voice) {
-    notify("未找到" + (lang === "ca-ES" ? "加泰语" : "西班牙语") + "语音，请在系统中安装对应语音后重试");
+    notify("未找到" + languageName(lang) + "语音，请在系统中安装对应语音后重试");
     return;
   }
   stopSpeech();

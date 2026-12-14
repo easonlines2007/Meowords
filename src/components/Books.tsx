@@ -1,3 +1,4 @@
+import { languageName } from "@/lib/language";
 import { useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -13,7 +14,7 @@ import {
   Upload,
   Volume2
 } from "lucide-react";
-import { createId, DEFAULT_LIMIT, languages, type Book, type VocabWord } from "@/types/vocab";
+import { createId, DEFAULT_LIMIT, type Book, type VocabWord } from "@/types/vocab";
 import { dailyPlan, dueTime, statusOf } from "@/lib/review";
 import { toDateKey } from "@/lib/date";
 import { Cover, Definition, Dialog, Favorite, type Actions } from "./shared";
@@ -318,8 +319,10 @@ function WordList({
               aria-expanded={expanded === w.id}
               onClick={() => expand(expanded === w.id ? "" : w.id)}
             >
-              <b lang={w.language}>{w.word}</b>
-              <span>{w.zhMeaning}</span>
+              <b dir="auto" lang={w.language}>
+                {w.word}
+              </b>
+              <span dir="auto">{w.zhMeaning}</span>
               <small>{statusOf(w)}</small>
               <ChevronDown />
             </button>
@@ -330,7 +333,7 @@ function WordList({
           </div>
           {expanded === w.id && (
             <div className="expanded">
-              <p>{[languages[w.language], w.pronunciationHint, ...categories(w)].filter(Boolean).join(" · ")}</p>
+              <p>{[languageName(w.language), w.pronunciationHint, ...categories(w)].filter(Boolean).join(" · ")}</p>
               <Definition word={w} app={app} />
               {w.mastered ? (
                 <button

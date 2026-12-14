@@ -1,5 +1,15 @@
+import { greeting as salutation } from "@/lib/language";
 import { useState } from "react";
-import { ArrowUpRight, ArrowRight, BookOpen, Check, ChevronDown, SlidersHorizontal, Star } from "lucide-react";
+import {
+  CalendarCheck,
+  ArrowUpRight,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  SlidersHorizontal,
+  Star
+} from "lucide-react";
 import { Cover, Dialog, LimitDialog, type Actions } from "./shared";
 import type { Plan } from "@/lib/review";
 import type { Mode } from "@/lib/session";
@@ -21,14 +31,15 @@ export function Home({
   plan,
   now,
   launch,
+  checkIn,
   browse
-}: StudyProps & { browse: (id?: string) => void }) {
+}: StudyProps & { checkIn?: () => void; browse: (id?: string) => void }) {
   const [popup, show] = useState<"books" | "limit" | "due" | "noNew" | "noReview" | null>(null);
   const close = () => show(null);
   const { state, save } = app;
   const hour = now.getHours();
-  const greeting =
-    hour < 5 || hour >= 21 ? "Bona nit" : hour < 13 ? "Bon dia" : hour < 19 ? "Bona tarda" : "Bon vespre";
+  const lang = words[0]?.language ?? "und";
+  const greeting = salutation(lang, hour);
   const active = words.filter((w) => !w.mastered).length;
   const firstTime = words.filter((w) => !w.firstLearnedAt).length;
   return (
@@ -39,7 +50,7 @@ export function Home({
           <i />
           {now.toLocaleDateString("zh-CN", { weekday: "long" })}
         </div>
-        <h1 lang="ca">
+        <h1 lang={lang} dir="auto">
           {greeting}
           <span>.</span>
         </h1>
@@ -49,6 +60,12 @@ export function Home({
           <ChevronDown />
         </button>
       </div>
+      {checkIn && (
+        <button className="dailySign" onClick={checkIn}>
+          <CalendarCheck />
+          今日签到
+        </button>
+      )}
       <div className="entryPoints">
         <button onClick={() => (plan.fresh === 0 ? show("noNew") : plan.due ? show("due") : launch("learn"))}>
           <span className="entryName">Learn</span>

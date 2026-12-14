@@ -1,16 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  BookOpen,
-  ChartColumn,
-  GraduationCap,
-  Settings,
-  Images,
-  CalendarCheck,
-  CalendarDays,
-  Check
-} from "lucide-react";
+import { BookOpen, ChartColumn, GraduationCap, Settings, Images, CalendarCheck, Check } from "lucide-react";
+import { flushSync } from "react-dom";
 import { dailyScene, scenes, type Mode } from "@/lib/session";
 import { toDateKey, addDaysToDateKey } from "@/lib/date";
 import { Home } from "./Home";
@@ -51,6 +43,14 @@ export function VocabApp() {
   const [view, setView] = useState<ViewKey>("learn");
   const [openBook, setOpenBook] = useState<string>();
   const [mode, setMode] = useState<Mode | null>(null);
+  const [dark, setDark] = useState(false);
+  useLayoutEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setDark(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const [dialog, open] = useState<"calendar" | "scenes" | null>(null);
   const [preview, choose] = useState<{ day: string; name: string }>();
   useEffect(() => {
@@ -128,13 +128,22 @@ export function VocabApp() {
     }
   }
 
+  function transition(change: () => void) {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      change();
+      return;
+    }
+    document.startViewTransition(() => flushSync(change));
+  }
   function go(next: ViewKey, bookId?: string) {
     stopSpeech();
-    setMessage("");
-    setMode(null);
-    setView(next);
-    setOpenBook(bookId);
-    window.scrollTo(0, 0);
+    transition(() => {
+      setMessage("");
+      setMode(null);
+      setView(next);
+      setOpenBook(bookId);
+      window.scrollTo(0, 0);
+    });
   }
 
   const date = now.toDateString();
@@ -142,12 +151,19 @@ export function VocabApp() {
   const today = toDateKey(now);
   const scene = preview?.day === today ? preview.name : dailyScene(now);
   const sky = skyColors[scene];
-  // Study wallpaper is composited at 50% over white. Match the iOS canvas before paint.
-  const theme = mode
-    ? sky.replace(/[0-9a-f]{2}/gi, (hex) => Math.round((parseInt(hex, 16) + 255) / 2).toString(16))
-    : view === "learn"
-      ? sky
-      : "#f6f5f7";
+  // Match the composited wallpaper so iOS never sees a separate status strip.
+  const base = dark ? [16, 15, 26] : [255, 255, 255];
+  const opacity = dark ? (mode ? 0.15 : 0.43) : mode ? 0.5 : 1;
+  const blended =
+    "#" +
+    base
+      .map((channel, i) =>
+        Math.round(parseInt(sky.slice(1 + i * 2, 3 + i * 2), 16) * opacity + channel * (1 - opacity))
+          .toString(16)
+          .padStart(2, "0")
+      )
+      .join("");
+  const theme = view === "learn" ? blended : dark ? "#16151b" : "#f6f5f7";
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("--surface", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
@@ -191,11 +207,17 @@ export function VocabApp() {
   const words = state.words.filter((w) => w.bookId === book.id);
   const plan = dailyPlan(words, book.limit, now);
   const checkins = new Set([...(state.checkins || []), ...state.reviewLog.map((log) => log.date)]);
+  const signed = checkins.has(today);
+  async function checkIn() {
+    if (!signed && (await save({ ...state, checkins: [...(state.checkins || []), today] }))) open(null);
+  }
   const launch = (next: Mode | null) => {
     stopSpeech();
-    setMode(next);
-    setNow(new Date());
-    window.scrollTo(0, 0);
+    transition(() => {
+      setMode(next);
+      setNow(new Date());
+      window.scrollTo(0, 0);
+    });
   };
   const study = { app, book, words, plan, now, launch };
 
@@ -205,15 +227,15 @@ export function VocabApp() {
       data-scene={scene}
       style={{ "--scene": "url(/scenes/" + scene + ".webp)" } as React.CSSProperties}
     >
-      <div className="wallpaper" aria-hidden />
+      <div className="wallpaper" key={scene} aria-hidden />
       {!mode && (
         <header className="top">
           <div className="shell bar">
             <button className="brand" onClick={() => go("learn")}>
               <span className="logo" />
-              Mot a Mot
+              Meowords
             </button>
-            <nav aria-label="主导航">
+            <nav aria-label="主导航" data-tab={view}>
               {tabs.map(({ id, label, icon: Icon }) => (
                 <button key={id} onClick={() => go(id)} aria-current={view === id ? "page" : undefined}>
                   <Icon />
@@ -222,10 +244,12 @@ export function VocabApp() {
               ))}
             </nav>
             <div className="utilities">
-              <button className="dateCheck" onClick={() => open("calendar")}>
-                {checkins.has(today) ? <CalendarCheck /> : <CalendarDays />}
-                {checkins.has(today) ? "已签到" : "签到"}
-              </button>
+              {signed && (
+                <button className="dateCheck" onClick={() => open("calendar")}>
+                  <CalendarCheck />
+                  已签到
+                </button>
+              )}
               {view === "learn" && (
                 <button className="iconBtn" aria-label="每日背景" onClick={() => open("scenes")}>
                   <Images />
@@ -236,7 +260,7 @@ export function VocabApp() {
                 aria-current={view === "settings" ? "page" : undefined}
                 title="设置"
                 className="iconBtn"
-                onClick={() => go("settings")}
+                onClick={() => go(view === "settings" ? "learn" : "settings")}
               >
                 <Settings />
               </button>
@@ -244,16 +268,23 @@ export function VocabApp() {
           </div>
         </header>
       )}
-      <main className="shell">
+      <main className="shell" key={mode || view}>
         {view === "learn" &&
           (mode ? (
             <Learn key={state.activeId + mode} {...study} mode={mode} />
           ) : (
-            <Home {...study} browse={(id) => go("books", id)} />
+            <Home {...study} checkIn={signed ? undefined : checkIn} browse={(id) => go("books", id)} />
           ))}
         {view === "books" && <Books app={app} now={now} initialId={openBook} learn={() => go("learn")} />}
-        {view === "stats" && <Stats state={data.state} now={now} days={days} />}
-        {view === "settings" && <Preferences app={app} />}
+        {view === "stats" && <Stats app={app} now={now} />}
+        {view === "settings" && (
+          <Preferences
+            app={app}
+            scenes={() => open("scenes")}
+            books={() => go("books")}
+            calendar={() => open("calendar")}
+          />
+        )}
       </main>
       {dialog === "calendar" && (
         <Dialog title="签到日历" close={() => open(null)}>
@@ -275,16 +306,7 @@ export function VocabApp() {
                 今日完成 {plan.done} / {plan.total} 词
               </span>
             </div>
-            <button
-              className="primary"
-              disabled={checkins.has(today)}
-              onClick={async () => {
-                if (await save({ ...state, checkins: [...(state.checkins || []), today] })) {
-                  open(null);
-                  notify("今日已签到");
-                }
-              }}
-            >
+            <button className="primary" disabled={checkins.has(today)} onClick={checkIn}>
               {checkins.has(today) ? "今日已签到" : "今日签到"}
             </button>
           </div>

@@ -1,5 +1,5 @@
 {
-  "name": "catalan-vocab-app",
+  "name": "meowords",
   "version": "0.1.0",
   "packageManager": "pnpm@11.0.7",
   "private": true,

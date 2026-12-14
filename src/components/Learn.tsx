@@ -49,6 +49,24 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
   const word = words.find((w) => w.id === pending?.id);
   const total = round.pending.length + round.results.length;
   const busy = useRef(false);
+  const elapsed = useRef<() => number>(() => 0);
+  useEffect(() => {
+    let start = performance.now(),
+      visible = !document.hidden,
+      active = 0;
+    function tick() {
+      const now = performance.now();
+      if (visible) active += now - start;
+      start = now;
+      visible = !document.hidden;
+    }
+    elapsed.current = () => {
+      tick();
+      return Math.min(120, Math.round(active / 1000));
+    };
+    document.addEventListener("visibilitychange", tick);
+    return () => document.removeEventListener("visibilitychange", tick);
+  }, [pending]);
   const close = () => open(null);
   const leave = () => launch(null);
 
@@ -71,11 +89,14 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
 
   async function accept(answer: ReviewRating) {
     if (!word || busy.current) return;
-    const next = advance(round, word, answer);
+    const seconds = elapsed.current();
+    const next = advance(round, word, answer, seconds);
     const final = next.results.length > round.results.length;
     const undo: Undo = { word, round };
     if (final && mode !== "practice") {
       const { updated, entry } = review(word, next.results.at(-1)!.rating, new Date());
+      entry.seconds = (pending.seconds ?? 0) + seconds;
+      entry.kind = mode;
       busy.current = true;
       const ok = await save({
         ...state,
@@ -293,6 +314,7 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
             )}
           </div>
           <h1
+            dir="auto"
             lang={word.language}
             className={word.word.length > 24 ? "sentence" : ""}
             style={{ "--fit": Math.max(7, 164 / length) + "cqi" } as React.CSSProperties}
@@ -302,7 +324,7 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
           </h1>
           <div className="phonetics">
             <button aria-label="发音" onClick={() => app.play(word.word, word.language)}>
-              {word.language === "ca-ES" ? "CA" : "ES"}
+              {word.language.split("-")[0].toUpperCase()}
               <Volume2 />
             </button>
             {word.pronunciationHint && word.pronunciationHint !== word.word && (
@@ -313,7 +335,7 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
             </button>
           </div>
           {answer ? (
-            <div className="meaning" aria-live="polite">
+            <div dir="auto" className="meaning" aria-live="polite">
               {word.zhMeaning}
             </div>
           ) : choosing ? (
@@ -434,13 +456,13 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
 }
 
 function Example({ app, word, translation }: { app: Actions; word: VocabWord; translation: boolean }) {
-  const at = word.example.toLowerCase().indexOf(word.word.toLowerCase());
+  const at = word.example.toLocaleLowerCase(word.language).indexOf(word.word.toLocaleLowerCase(word.language));
   return (
     <div className="studySheet contextText">
       <button className="iconBtn" aria-label="朗读例句" onClick={() => app.play(word.example, word.language)}>
         <Volume2 />
       </button>
-      <p lang={word.language}>
+      <p dir="auto" lang={word.language}>
         {at < 0 ? (
           word.example
         ) : (

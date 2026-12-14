@@ -36,11 +36,6 @@ body:has(dialog[open]) {
 .dialogHead .iconBtn {
   margin-right: -6px;
 }
-.keyRow {
-  padding-block: 13px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-}
 .switchBook {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -294,28 +289,6 @@ textarea {
   color: var(--sub);
   text-align: center;
 }
-.preferences {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 22px;
-}
-.preferences h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-.preferences h2 svg {
-  color: var(--teal);
-}
-.preferences .row {
-  flex-wrap: wrap;
-}
-.preferences .danger {
-  align-self: flex-start;
-  font-size: 13px;
-}
 .voices {
   font-size: 14px;
   color: var(--sub);
@@ -326,21 +299,6 @@ textarea {
   width: auto;
   max-width: 46%;
   background: white;
-}
-.totals,
-.future {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  text-align: center;
-}
-.totals > div:not(:last-child) {
-  border-right: 1px solid var(--line);
-}
-.totals strong {
-  font-size: 34px;
-  display: block;
-  margin-top: 8px;
-  color: var(--deep);
 }
 .score {
   display: grid;
@@ -353,39 +311,6 @@ textarea {
 .score b {
   text-align: right;
 }
-.chart,
-.future {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  align-items: end;
-}
-.chart {
-  height: 193px;
-}
-.chart div,
-.future div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-.chart span {
-  width: min(32px, 73%);
-  border-radius: 6px;
-  background: #c8bdda;
-}
-.chart div:last-child span {
-  background: var(--teal);
-}
-.chart small,
-.future small {
-  font-size: 13px;
-  color: var(--sub);
-}
-.future b {
-  font-size: 21px;
-}
-
 .pill {
   display: inline-flex;
   align-items: center;

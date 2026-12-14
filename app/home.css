@@ -481,9 +481,6 @@ nav .lucide {
   .filters select {
     flex: 1;
   }
-  .preferences {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 350px) {
   .entryPoints > button {

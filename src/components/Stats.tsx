@@ -1,89 +1,212 @@
-import { useState } from "react";
-import { addDaysToDateKey, toDateKey } from "@/lib/date";
 import { choices, gradeLabels } from "@/lib/review";
-import type { VocabState } from "@/types/vocab";
+import { useMemo, useState } from "react";
+import { Flame, Clock3, CalendarDays, AudioLines, CheckCircle2 } from "lucide-react";
+import { insights, duration } from "@/lib/insights";
+import { toDateKey } from "@/lib/date";
+import type { Actions } from "./shared";
 
-export function Stats({ state, now, days }: { state: VocabState; now: Date; days: number }) {
-  const [bookId, setBookId] = useState("");
-  const words = state.words.filter((word) => !bookId || word.bookId === bookId);
-  const ids = new Set(words.map((word) => word.id));
-  const logs = state.reviewLog.filter((log) => ids.has(log.wordId));
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const date = addDaysToDateKey(i - 6, now);
-    return { date, count: new Set(logs.filter((log) => log.date === date).map((log) => log.wordId)).size };
-  });
-  const peak = Math.max(1, ...week.map((d) => d.count));
-  const total = words.filter((w) => w.firstLearnedAt).length;
-  const mastered = words.filter((w) => w.mastered).length;
-  const future = Array.from({ length: 7 }, (_, i) => {
-    const date = addDaysToDateKey(i + 1, now);
-    const count = words.filter((w) => w.memory && !w.mastered && toDateKey(new Date(w.memory.due)) === date).length;
-    return { date, count };
-  });
+export function Stats({ app, now }: { app: Actions; now: Date }) {
+  const { state } = app;
+  const [bookId, book] = useState("");
+  const [span, setSpan] = useState(7);
+  const [selected, select] = useState("");
+  const date = toDateKey(now);
+  const data = useMemo(() => insights(state, now, bookId, span), [state, date, bookId, span]);
+  const { series, total, learned, size, mastered, tricky, future } = data;
+  const today = series[series.length - 1];
+  const point = series.find((p) => p.date === selected) ?? today;
+  function scrub(e: React.PointerEvent<HTMLDivElement>) {
+    if (!e.buttons) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const i = Math.max(0, Math.min(span - 1, Math.floor(((e.clientX - rect.left) * span) / rect.width)));
+    select(series[i].date);
+  }
+  const peak = Math.max(1, ...series.map((p) => p.count));
+  const ratio = size ? Math.round((100 * learned) / size) : 0;
+  const rate = total.attempts ? Math.round((total.correct * 100) / total.attempts) + "%" : "—";
   return (
     <>
       <div className="pageHead spread">
         <h1>学习统计</h1>
-        <select aria-label="统计范围" value={bookId} onChange={(e) => setBookId(e.target.value)}>
+        <select
+          aria-label="统计范围"
+          value={bookId}
+          onChange={(e) => {
+            book(e.target.value);
+            select("");
+          }}
+        >
           <option value="">全部词书</option>
           {state.books.map((b) => (
-            <option value={b.id} key={b.id}>
+            <option key={b.id} value={b.id}>
               {b.name}
             </option>
           ))}
         </select>
       </div>
-      <div className="stack">
-        <section className="panel totals">
-          {[
-            ["今日学习", week[6].count],
-            ["累计已学", total],
-            ["已掌握", mastered],
-            ["连续学习天数", days]
-          ].map(([label, count]) => (
-            <div key={label}>
-              <p className="muted">{label}</p>
-              <strong>{count}</strong>
+      <div className="insights stack">
+        <section className="panel statsHero">
+          <div className="spread">
+            <h2>今日学习</h2>
+            <span className="streak">
+              <Flame />
+              连续 {data.streak} 天
+            </span>
+          </div>
+          <div className="metrics">
+            <div>
+              <strong>{today.fresh}</strong>
+              <span>新学词数</span>
             </div>
-          ))}
+            <div>
+              <strong>{today.reviews}</strong>
+              <span>复习词数</span>
+            </div>
+            <div>
+              <strong>{duration(today.seconds, today.timed)}</strong>
+              <span>专注时长</span>
+            </div>
+          </div>
+          <div className="statsFoot">
+            <CalendarDays />
+            累计学习 {data.active} 天<span />
+            已掌握 {mastered} 词
+          </div>
         </section>
-        <div className="preferences">
-          <section className="panel stack">
-            <h2>近七天学习词数</h2>
-            <div className="chart">
-              {week.map(({ date, count }) => (
-                <div key={date}>
-                  <b>{count}</b>
-                  <span style={{ height: Math.max(2, (130 * count) / peak) }} />
-                  <small>{date.slice(5).replace("-", "/")}</small>
-                </div>
+        <section className="panel trend">
+          <div className="spread">
+            <h2>学习趋势</h2>
+            <div className="segmented">
+              {[7, 30].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={span === n}
+                  onClick={() => {
+                    setSpan(n);
+                    select("");
+                  }}
+                >
+                  {n} 天
+                </button>
               ))}
             </div>
-          </section>
-          <section className="panel stack">
-            <h2>评分记录 · {logs.length} 次</h2>
-            {([...choices, "mastered"] as const).map((key) => {
-              const count = logs.filter((log) => log.rating === key).length;
-              return (
-                <div key={key} className="score">
-                  <span>{key === "mastered" ? "已掌握" : gradeLabels[key]}</span>
-                  <progress max={logs.length || 1} value={count} aria-label={key} />
-                  <b>{count}</b>
-                </div>
-              );
-            })}
-          </section>
-        </div>
-        <section className="panel stack">
+          </div>
+          <div className="legend">
+            <span>新学 {total.fresh}</span>
+            <span>复习 {total.reviews}</span>
+          </div>
+          <div
+            key={span}
+            className={"bars " + (span === 30 ? "monthly" : "")}
+            role="group"
+            aria-label="每日词数"
+            onPointerDown={scrub}
+            onPointerMove={scrub}
+          >
+            {series.map((d, i) => (
+              <button
+                key={d.date}
+                aria-label={d.date + " 新学 " + d.fresh + " 复习 " + d.reviews}
+                aria-pressed={d.date === point.date}
+                onClick={() => select(d.date)}
+              >
+                <span className="barSpace">
+                  {span === 7 && <small>{d.count}</small>}
+                  <i
+                    style={{ height: Math.max(3, (92 * d.count) / peak) + "px", animationDelay: i * 9 + "ms" }}
+                    data-empty={!d.count}
+                  >
+                    <b style={{ height: (d.count ? (100 * d.fresh) / d.count : 0) + "%" }} />
+                  </i>
+                </span>
+                {(span === 7 || i % 7 === 0) && <span className="axis">{d.date.slice(5).replace("-", "/")}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="dayReadout" aria-live="polite">
+            <b>{point === today ? "今天" : point.date.slice(5).replace("-", "/")}</b>
+            <span>新学 {point.fresh}</span>
+            <span>复习 {point.reviews}</span>
+            <span>
+              <Clock3 />
+              {duration(point.seconds, point.timed)}
+            </span>
+          </div>
+          <div className="spread period">
+            <span>近 {span} 天独立想起</span>
+            <strong>{rate}</strong>
+          </div>
+          <div className="memoryScale">
+            <i style={{ width: total.attempts ? rate : "0%" }} />
+          </div>
+          <details>
+            <summary>统计说明</summary>
+            <p className="muted">
+              新学和复习分别按天、按单词去重。独立想起 {total.correct} 次，共评分 {total.attempts}{" "}
+              次。直接标熟、自由练习和拼写不计入评分。时长从新版起按完成的词记录，排除后台时间，每道题最多计入两分钟。横线表示没有记录。
+            </p>
+          </details>
+        </section>
+        <section className="panel">
+          <div className="spread">
+            <h2>词书进度</h2>
+            <b>{ratio}%</b>
+          </div>
+          <div className="memoryScale">
+            <i style={{ width: ratio + "%" }} />
+          </div>
+          <div className="spread muted">
+            <span>
+              已学 {learned} / {size}
+            </span>
+            <span>剩余 {size - learned} 词</span>
+          </div>
+        </section>
+        <details className="panel ratingHistory">
+          <summary>累计评分 · {data.logCount} 次</summary>
+          {([...choices, "mastered"] as const).map((key) => (
+            <div key={key} className="score">
+              <span>{key === "mastered" ? "已掌握" : gradeLabels[key]}</span>
+              <progress aria-label={key} max={data.logCount || 1} value={data.ratings[key]} />
+              <b>{data.ratings[key]}</b>
+            </div>
+          ))}
+        </details>
+        <section className="panel">
           <h2>未来七天待复习</h2>
-          <div className="future">
-            {future.map(({ date, count }) => (
-              <div key={date}>
-                <small>{date.slice(5).replace("-", "/")}</small>
-                <b>{count}</b>
+          <div className="dueWeek">
+            {future.map((d, i) => (
+              <div key={d.date}>
+                <small>{i === 0 ? "明天" : d.date.slice(5).replace("-", "/")}</small>
+                <b data-busy={!!d.count}>{d.count}</b>
               </div>
             ))}
           </div>
+        </section>
+        <section className="panel">
+          <div className="spread">
+            <h2>需要巩固</h2>
+            <small className="muted">近 {span} 天 · 模糊或忘记</small>
+          </div>
+          {!tricky.length ? (
+            <p className="noMiss">
+              <CheckCircle2 />
+              暂无需要巩固的记录
+            </p>
+          ) : (
+            tricky.map(({ word, count }) => (
+              <button key={word.id} className="weakWord" onClick={() => app.play(word.word, word.language)}>
+                <AudioLines />
+                <span>
+                  <b dir="auto" lang={word.language}>
+                    {word.word}
+                  </b>
+                  <small dir="auto">{word.zhMeaning}</small>
+                </span>
+                <strong>{count} 次</strong>
+              </button>
+            ))
+          )}
         </section>
       </div>
     </>

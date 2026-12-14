@@ -1,20 +1,72 @@
 import { useEffect, useState } from "react";
-import { Database, Download, FileUp, SlidersHorizontal, Volume2 } from "lucide-react";
+import {
+  Database,
+  Download,
+  FileUp,
+  SlidersHorizontal,
+  Volume2,
+  ChevronRight,
+  BookOpen,
+  CalendarCheck,
+  Images,
+  MoonStar,
+  type LucideIcon
+} from "lucide-react";
 import { getVoices, matches, selectVoice, type SpeechSettings } from "@/lib/speech";
+import { languageName } from "@/lib/language";
 import { initialState, readBackup } from "@/lib/backup";
 import { toDateKey } from "@/lib/date";
-import { download, LimitDialog, type Actions } from "./shared";
+import { download, Dialog, LimitDialog, type Actions } from "./shared";
 
-export function Preferences({ app }: { app: Actions }) {
+function Setting({
+  icon: Icon,
+  title,
+  value,
+  action
+}: {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+  action?: () => void;
+}) {
+  return (
+    <button type="button" className="setting" disabled={!action} onClick={action}>
+      <Icon />
+      <span>{title}</span>
+      <small>{value}</small>
+      {action && <ChevronRight />}
+    </button>
+  );
+}
+export function Preferences({
+  app,
+  scenes,
+  books,
+  calendar
+}: {
+  app: Actions;
+  scenes: () => void;
+  books: () => void;
+  calendar: () => void;
+}) {
   const { state, save, notify } = app;
   const { speech } = state;
   const [voices, setVoices] = useState(getVoices);
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
-  const [adjust, setAdjust] = useState(false);
+  const [sheet, show] = useState<"limit" | "voice" | "backup" | null>(null);
+  const close = () => show(null);
   const book = state.books.find((b) => b.id === state.activeId)!;
-  const ca = voices.filter((v) => matches(v, "ca-ES"));
-  const current = selectVoice(voices, "ca-ES", speech);
+  const bookWords = state.words.filter((w) => w.bookId === book.id);
+  const codes = Array.from(
+    new Set([...bookWords.map((w) => w.language), ...state.words.map((w) => w.language), "ca-ES", "es-ES"])
+  );
+  const [chosen, pick] = useState("");
+  const lang = codes.includes(chosen) ? chosen : codes[0];
+  const options = voices.filter((v) => matches(v, lang));
+  const current = selectVoice(voices, lang, speech);
+  const sample =
+    state.words.find((w) => w.language === lang)?.word ?? (lang === "ca-ES" ? "Bon dia" : "Buenos días");
   useEffect(() => {
     const refresh = () => setVoices(getVoices());
     window.speechSynthesis?.addEventListener("voiceschanged", refresh);
@@ -23,7 +75,7 @@ export function Preferences({ app }: { app: Actions }) {
   }, []);
   const configure = (patch: Partial<SpeechSettings>) => save({ ...state, speech: { ...speech, ...patch } });
   function backup() {
-    download(JSON.stringify(state), "mot-a-mot-" + toDateKey() + ".json");
+    download(JSON.stringify(state), "meowords-" + toDateKey() + ".json");
   }
   async function restore(raw: string) {
     setError("");
@@ -44,6 +96,7 @@ export function Preferences({ app }: { app: Actions }) {
       if (await save(next)) {
         setPasted("");
         notify("备份已恢复");
+        close();
       }
     } catch {
       setError("无法恢复。请检查是否为完整的应用备份，原有数据保持不变。");
@@ -54,108 +107,147 @@ export function Preferences({ app }: { app: Actions }) {
       <div className="pageHead">
         <h1>设置</h1>
       </div>
-      <div className="preferences">
-        <section className="panel stack">
-          <h2>
-            <Volume2 />
-            发音
-          </h2>
-          <label>
-            加泰语声音
-            <select
-              value={speech.catalanVoiceURI}
-              onChange={(e) => {
-                const v = ca.find((v) => v.voiceURI === e.target.value);
-                void configure({
-                  catalanVoiceURI: v?.voiceURI || "",
-                  catalanVoiceName: v?.name || "",
-                  catalanVoiceLang: v?.lang || ""
-                });
-              }}
-            >
-              <option value="">自动选择 · 优先 Montse</option>
-              {ca.map((v, i) => (
-                <option value={v.voiceURI} key={i}>
-                  {v.name} · {v.lang}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="muted">
-            {current
-              ? "当前声音 · " + current.name + " (" + current.lang + ")"
-              : "没有检测到加泰语声音。请在系统的朗读或语音设置中下载加泰语语音，然后重新打开应用。"}
-          </p>
-          <label>
-            朗读速度
-            <select value={speech.rate} onChange={(e) => configure({ rate: Number(e.target.value) })}>
-              {[0.75, 0.9, 1, 1.15, 1.25].map((speed) => (
-                <option key={speed} value={speed}>
-                  {speed} ×
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={speech.autoSpeak}
-              onChange={(e) => configure({ autoSpeak: e.target.checked })}
+      <div className="settingsList">
+        <section>
+          <h2>学习</h2>
+          <div className="panel">
+            <Setting icon={BookOpen} title="词书与导入" value={book.name} action={books} />
+            <Setting
+              icon={SlidersHorizontal}
+              title="每日新词"
+              value={book.limit ? book.limit + " 词" : "仅复习"}
+              action={() => show("limit")}
             />
-            出词和揭晓时朗读
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={speech.allowCatalanFallback}
-              onChange={(e) => configure({ allowCatalanFallback: e.target.checked })}
+            <Setting
+              icon={Volume2}
+              title="发音与语速"
+              value={(speech.autoSpeak ? "自动" : "手动") + " · " + speech.rate + "×"}
+              action={() => show("voice")}
             />
-            缺少加泰语声音时允许西语替代
-          </label>
-          <div className="row">
-            <button className="secondary" onClick={() => app.play("Bon dia! Estic aprenent català.", "ca-ES")}>
-              <Volume2 />
-              测试加泰语
-            </button>
-            <button
-              className="secondary"
-              onClick={() => app.play("Buenos días. Estoy aprendiendo español.", "es-ES")}
-            >
-              测试西语
-            </button>
+            <Setting icon={CalendarCheck} title="签到日历" value="本周" action={calendar} />
           </div>
-          <details>
-            <summary>系统语音列表（{voices.length}）</summary>
-            <div className="voices">
-              {voices.map((voice, i) => (
-                <p key={i}>
-                  {voice.name} · {voice.lang} · {voice.localService ? "本机" : "在线"}
-                </p>
-              ))}
-            </div>
-          </details>
         </section>
-        <div className="stack">
-          <section className="panel stack">
-            <h2>
-              <SlidersHorizontal />
-              学习计划
-            </h2>
-            <div className="spread">
-              <span>{book.name}</span>
-              <button className="link" onClick={() => setAdjust(true)}>
-                每天 {book.limit} 个新词 · 调整
-              </button>
+        <section>
+          <h2>外观</h2>
+          <div className="panel">
+            <Setting icon={MoonStar} title="深浅色模式" value="跟随系统" />
+            <Setting icon={Images} title="每日背景" value="查看与更换" action={scenes} />
+          </div>
+        </section>
+        <section>
+          <h2>本机数据</h2>
+          <div className="panel">
+            <Setting
+              icon={Database}
+              title="备份与恢复"
+              value={state.words.length + " 词"}
+              action={() => show("backup")}
+            />
+          </div>
+        </section>
+        <div className="credit">
+          <span className="catIcon" />
+          Meowords · 图案原作 © OweArt.
+        </div>
+      </div>
+      {sheet === "limit" && <LimitDialog app={app} book={book} close={close} />}
+      {sheet === "voice" && (
+        <Dialog title="发音与语速" close={close}>
+          <div className="stack">
+            <label className="toggle">
+              出词和揭晓时朗读
+              <input
+                type="checkbox"
+                role="switch"
+                checked={speech.autoSpeak}
+                onChange={(e) => configure({ autoSpeak: e.target.checked })}
+              />
+            </label>
+            <div>
+              朗读速度
+              <div className="segmented" role="group" aria-label="朗读速度">
+                {[0.75, 0.9, 1, 1.15, 1.25].map((speed) => (
+                  <button
+                    type="button"
+                    key={speed}
+                    aria-pressed={speech.rate === speed}
+                    onClick={() => configure({ rate: speed })}
+                  >
+                    {speed}×
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="muted">
-              FSRS 根据每次回忆的难度安排复习。新词每组最多 10 个。到期复习与新词学习分开进行。已掌握的词会暂停复习。
-            </p>
-          </section>
-          <section className="panel stack">
-            <h2>
-              <Database />
-              数据与备份
-            </h2>
+            <label>
+              词书语言
+              <select value={lang} onChange={(e) => pick(e.target.value)}>
+                {codes.map((code) => (
+                  <option key={code} value={code}>
+                    {languageName(code)} · {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              系统声音
+              <select
+                value={lang === "ca-ES" ? speech.catalanVoiceURI : (speech.voiceByLanguage?.[lang] ?? "")}
+                onChange={(e) => {
+                  const v = options.find((v) => v.voiceURI === e.target.value);
+                  configure(
+                    lang === "ca-ES"
+                      ? {
+                          catalanVoiceURI: v?.voiceURI || "",
+                          catalanVoiceName: v?.name || "",
+                          catalanVoiceLang: v?.lang || ""
+                        }
+                      : { voiceByLanguage: { ...speech.voiceByLanguage, [lang]: e.target.value } }
+                  );
+                }}
+              >
+                <option value="">自动选择{current ? " · " + current.name : ""}</option>
+                {options.map((v, i) => (
+                  <option key={i} value={v.voiceURI}>
+                    {v.name} · {v.lang}
+                    {v.localService ? "" : " · 在线"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!current && (
+              <p className="muted">未检测到匹配的声音。请在系统语音设置中下载{languageName(lang)}声音后重试。</p>
+            )}
+            {lang === "ca-ES" && (
+              <label className="toggle">
+                缺少加泰语声音时用西语代读
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={speech.allowCatalanFallback}
+                  onChange={(e) => configure({ allowCatalanFallback: e.target.checked })}
+                />
+              </label>
+            )}
+            <button className="primary" onClick={() => app.play(sample, lang)}>
+              <Volume2 />
+              试听 · {languageName(lang)}
+            </button>
+            <details>
+              <summary>全部声音（{voices.length}）</summary>
+              <div className="voices">
+                {voices.map((v, i) => (
+                  <p key={i}>
+                    {v.name} · {v.lang} · {v.localService ? "本机" : "在线"}
+                  </p>
+                ))}
+              </div>
+            </details>
+          </div>
+        </Dialog>
+      )}
+      {sheet === "backup" && (
+        <Dialog title="备份与恢复" close={close}>
+          <div className="stack">
             <p className="muted">词书、进度和设置仅保存在当前浏览器。换设备或清除浏览器数据前，请先下载备份。</p>
             <div className="row">
               <button className="primary" onClick={backup}>
@@ -196,16 +288,17 @@ export function Preferences({ app }: { app: Actions }) {
                 if (
                   prompt("这会删除本机的全部词书、记录与设置，并恢复内置词库。请输入「重置」确认。") === "重置" &&
                   (await save(initialState()))
-                )
+                ) {
+                  close();
                   notify("已恢复初始词库");
+                }
               }}
             >
               重置全部数据
             </button>
-          </section>
-        </div>
-      </div>
-      {adjust && <LimitDialog app={app} book={book} close={() => setAdjust(false)} />}
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

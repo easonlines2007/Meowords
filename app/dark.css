@@ -1,0 +1,195 @@
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #f6f2f1;
+    --sub: #bcb6c5;
+    --teal: #f2d6c1;
+    --deep: #fff4ea;
+    --mint: #473329;
+    --line: #ffffff18;
+    --paper: #222127;
+    --back: #16151b;
+    --active: #45424d;
+    --track: #33313b;
+    --quiet: #b4adbd;
+    --tint: #382a27;
+    --accent: #ffb591;
+    --stat-new: #f39c72;
+    --stat-review: #ae9ce8;
+    --shadow: none;
+    --glass: #1f1b287d;
+  }
+  .brand .logo,
+  .catIcon {
+    background-image: url(/cat-night.png);
+  }
+  .landing .wallpaper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#100f1a91, #100f1a85 48%, #100f1aa6);
+  }
+  .immersive .wallpaper::after {
+    background: #100f1ad9;
+  }
+  .innerPage .top {
+    background: var(--back);
+  }
+  .dateCheck,
+  .bookPicker,
+  .landing nav,
+  .entryPoints > button {
+    background: var(--glass);
+    border-color: #ffffff20;
+  }
+  .innerPage nav {
+    background: #29272eea;
+    border-color: var(--line);
+  }
+  .landing .entryPoints > button {
+    background: linear-gradient(115deg, #171520b5, #211d28a3);
+  }
+  .dateLine,
+  .bookPicker,
+  .entryCount,
+  nav button,
+  .iconBtn,
+  .lesson,
+  .lessonBar .iconBtn,
+  .wordLine,
+  label,
+  .secondary,
+  .hint,
+  .phonetics button,
+  .skipSpell,
+  .dayReadout b {
+    color: var(--ink);
+  }
+  .entryCount b,
+  .greeting h1 span {
+    color: #ffb598;
+  }
+  .dailySign,
+  .primary {
+    background: #f6dbc6;
+    color: #302025;
+  }
+  .dailySign svg {
+    color: #924127;
+  }
+  .entryArrow,
+  .hint .lucide,
+  .phonetics button:first-child,
+  .topics span,
+  .accentKeys button,
+  .spellOptions button,
+  .meanings button > span:first-child,
+  .responses button:active {
+    background: #ffffff18;
+  }
+  .toast {
+    background: #f3eef5;
+    color: #282431;
+  }
+  .stageCaption,
+  .counter span,
+  .translation,
+  .detailsSheet small,
+  .topics span,
+  .recap small,
+  .spellOptions small,
+  .endPrompt p,
+  .recapNote,
+  .instruction,
+  .recallGuide,
+  .phonetics {
+    color: #d1cbd9;
+  }
+  .lessonTrack i,
+  .steps i {
+    background: #ffffff24;
+  }
+  .lessonTrack i.complete,
+  .steps [data-on="true"] {
+    background: #69d6b3;
+  }
+  .concealed i {
+    background: #ffffff10;
+  }
+  .meanings button,
+  .studySheet {
+    background: #ffffff0e;
+    border-color: #ffffff20;
+  }
+  .meanings .correct:disabled {
+    background: #234d42;
+    color: #b1fae0;
+    border-color: #528578;
+  }
+  .meanings .incorrect:disabled {
+    background: #582f36;
+    color: #ffc8bf;
+    border-color: #a45050;
+  }
+  .recap button span:last-child,
+  .green {
+    color: #83e5c4;
+  }
+  .red,
+  [role="alert"] {
+    color: #ffafa2;
+  }
+  .danger,
+  .danger:hover {
+    background: #452930;
+    color: #ffb7b2;
+  }
+  .scenes .lucide {
+    background: #332f39;
+  }
+  .spellInput input {
+    border-color: #ffffff40;
+    caret-color: #ffaf8a;
+  }
+  dialog,
+  .dialogHead,
+  .expanded .example,
+  .pageHead select,
+  .secondary {
+    background: var(--paper);
+  }
+  .weekDays b,
+  .drop,
+  .wordRow > .iconBtn:first-child,
+  .expanded,
+  .example,
+  input,
+  select,
+  textarea,
+  .secondary:hover,
+  .iconBtn:hover,
+  .switchBook:hover {
+    background-color: var(--track);
+  }
+  .meanings button > span:first-child {
+    color: inherit;
+  }
+  .primary:hover {
+    color: #251f24;
+  }
+  .secondary,
+  .secondary.selected,
+  .drop,
+  input,
+  select,
+  textarea {
+    border-color: var(--line);
+  }
+  progress,
+  progress::-webkit-progress-bar {
+    background: var(--track);
+  }
+  ::selection {
+    background: #765949;
+  }
+}

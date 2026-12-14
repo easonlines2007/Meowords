@@ -1,3 +1,4 @@
+import { extraKeys } from "@/lib/language";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -94,7 +95,9 @@ export function RoundEnd({ app, round, mode, words, again, leave, more, undo }: 
             {list.map(({ word, rating }) => (
               <button key={word.id} className="spread" onClick={() => app.play(word.word, word.language)}>
                 <span>
-                  <b lang={word.language}>{word.word}</b>
+                  <b dir="auto" lang={word.language}>
+                    {word.word}
+                  </b>
                   {visible && <small>{word.zhMeaning}</small>}
                 </span>
                 <span>
@@ -135,7 +138,7 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
   const [misses, setMisses] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const word = words[index];
-  const correct = matchesSpelling(text, word.word);
+  const correct = matchesSpelling(text, word.word, word.language);
   useEffect(() => {
     // iOS reports a separate visual viewport when the software keyboard opens.
     const viewport = window.visualViewport;
@@ -170,7 +173,7 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
     check(false);
     input.current?.focus();
   }
-  const accents = word.language === "ca-ES" ? "àèéíïòóúüç·" : "áéíóúüñ¿¡";
+  const accents = extraKeys(word.language);
   return (
     <form className="lesson spelling" onSubmit={submit}>
       <div className="lessonBar">
@@ -195,6 +198,7 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
         <input
           ref={input}
           aria-label="拼写单词"
+          dir="auto"
           lang={word.language}
           autoFocus
           autoComplete="off"
@@ -211,11 +215,11 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
           {checked ? (
             <b className={correct ? "green" : "red"}>{correct ? "拼写正确" : "正确拼法 · " + word.word}</b>
           ) : (
-            hint && word.word.slice(0, 1) + " · ".repeat(Math.min(16, word.word.length - 1))
+            hint && Array.from(word.word)[0] + " · ".repeat(Math.min(16, Array.from(word.word).length - 1))
           )}
         </div>
       </div>
-      {!checked && (
+      {!checked && accents && (
         <div className="accentKeys">
           {Array.from(accents).map((letter) => (
             <button

@@ -1,3 +1,5 @@
+import { LanguageField } from "./LanguageField";
+import { languageName } from "@/lib/language";
 import { useMemo, useState } from "react";
 import { Download, FileUp, Plus, X } from "lucide-react";
 import { applyImport, fieldNames, fields, parseText, preview, readTableFile, type Table } from "@/lib/csvImport";
@@ -32,7 +34,9 @@ export function Importer({ app, close, done }: { app: Actions; close: () => void
   return (
     <Dialog title="导入词表" close={close}>
       <div className="stack">
-        <p className="muted">每个文件或工作表自动建书。“词书”列可拆分多本，同名词书会追加新词并保留原进度。</p>
+        <p className="muted">
+          每个文件或工作表自动建书。用「词书」列分书，「语言」列指定每一行的语言。缺少语言时请核对下方默认值。
+        </p>
         <label
           className="drop"
           onDragOver={(e) => e.preventDefault()}
@@ -68,7 +72,7 @@ export function Importer({ app, close, done }: { app: Actions; close: () => void
             rows={4}
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
-            placeholder={"单词,中文释义\nBon dia,早上好"}
+            placeholder={"单词,释义\nBon dia,早上好"}
           />
           <button className="secondary" disabled={!raw.trim() || busy} onClick={() => load()}>
             <Plus />
@@ -101,13 +105,7 @@ export function Importer({ app, close, done }: { app: Actions; close: () => void
                 </label>
                 <label>
                   默认语言
-                  <select
-                    value={table.language}
-                    onChange={(e) => change({ language: e.target.value === "ca-ES" ? "ca-ES" : "es-ES" })}
-                  >
-                    <option value="ca-ES">加泰语</option>
-                    <option value="es-ES">西班牙语</option>
-                  </select>
+                  <LanguageField value={table.language} change={(language) => change({ language })} />
                 </label>
               </div>
               <label className="check">
@@ -151,8 +149,9 @@ export function Importer({ app, close, done }: { app: Actions; close: () => void
                 </b>
                 {batch.items.slice(0, 3).map((w, i) => (
                   <div className="spread muted" key={i}>
-                    <span>{w.word}</span>
-                    <span>{w.zhMeaning}</span>
+                    <span dir="auto">{w.word}</span>
+                    <small>{languageName(w.language)}</small>
+                    <span dir="auto">{w.zhMeaning}</span>
                   </div>
                 ))}
               </div>

@@ -6,15 +6,17 @@ import "./library.css";
 import "./home.css";
 import "./study.css";
 import "./mobile.css";
+import "./polish.css";
+import "./dark.css";
 
 export const metadata: Metadata = {
-  title: "Mot a Mot · 加泰语背单词",
-  description: "面向中文母语者的加泰语 / 西班牙语轻量背单词 PWA",
+  title: "Meowords · 多语言背单词",
+  description: "用自己的词书学习多种语言，离线背词、发音和间隔复习。",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Mot a Mot"
+    title: "Meowords"
   },
   icons: {
     icon: [
@@ -22,7 +24,10 @@ export const metadata: Metadata = {
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" }
     ],
-    apple: "/apple-touch-icon.png"
+    apple: [
+      { url: "/cat-dark-touch.png", sizes: "180x180", media: "(prefers-color-scheme: dark)" },
+      { url: "/cat-day.png", sizes: "180x180", media: "(prefers-color-scheme: light)" }
+    ]
   }
 };
 

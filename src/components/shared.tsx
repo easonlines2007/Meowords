@@ -106,7 +106,7 @@ export function LimitDialog({ app, book, close }: { app: Actions; book: Book; cl
 export function Definition({ word, app }: { word: VocabWord; app: Actions }) {
   return (
     <div className="definition">
-      <h3>{word.zhMeaning}</h3>
+      <h3 dir="auto">{word.zhMeaning}</h3>
       {(word.esMeaning || word.enMeaning) && (
         <p className="other">
           {word.esMeaning && <span>ES · {word.esMeaning}</span>}
@@ -116,7 +116,9 @@ export function Definition({ word, app }: { word: VocabWord; app: Actions }) {
       {word.example && (
         <div className="example">
           <div>
-            <p lang={word.language}>{word.example}</p>
+            <p dir="auto" lang={word.language}>
+              {word.example}
+            </p>
             {word.exampleZh && <p className="muted">{word.exampleZh}</p>}
           </div>
           <button className="iconBtn" aria-label="朗读例句" onClick={() => app.play(word.example, word.language)}>

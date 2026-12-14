@@ -1,4 +1,4 @@
-const CACHE = "catalan-vocab-app-v11";
+const CACHE = "catalan-vocab-app-v12";
 const PUBLIC = [
   "/manifest.webmanifest",
   ...["rose", "rose-mobile", "tide", "ridge", "meadow", "honey", "cloud", "glacier"].map(
@@ -7,6 +7,9 @@ const PUBLIC = [
   "/catala.webp",
   "/wordlist.csv",
   "/mark.svg",
+  "/cat-dark-touch.png",
+  "/cat-day.png",
+  "/cat-night.png",
   "/icon.svg",
   "/icon-192.png",
   "/icon-512.png",

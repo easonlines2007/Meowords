@@ -1,3 +1,4 @@
+import { inferLanguage, normalizeLanguage } from "./language";
 import readXlsx from "read-excel-file/browser";
 import Papa from "papaparse";
 import {
@@ -16,6 +17,10 @@ import { parseDate } from "./date";
 
 const aliases = {
   word: [
+    "source",
+    "targetword",
+    "vocabulary",
+    "单词原文",
     "word",
     "front",
     "term",
@@ -35,6 +40,10 @@ const aliases = {
     "加泰罗尼亚语"
   ],
   zhMeaning: [
+    "gloss",
+    "answer",
+    "target",
+    "译文",
     "zh",
     "zhmeaning",
     "cn",
@@ -69,7 +78,7 @@ export type Field = keyof typeof aliases;
 export const fields = Object.keys(aliases) as Field[];
 export const fieldNames: Record<Field, string> = {
   word: "单词",
-  zhMeaning: "中文释义",
+  zhMeaning: "释义",
   language: "语言",
   book: "词书",
   pronunciationHint: "发音 / IPA",
@@ -92,9 +101,6 @@ export interface Table {
 }
 
 const clean = (s: string) => s.toLowerCase().replace(/[\s_\-\uFEFF]/g, "");
-const spanish = ["es", "eses", "spanish", "español", "西语", "西班牙语"];
-const catalan = ["ca", "caes", "catala", "catalan", "català", "加泰语", "加泰罗尼亚语"];
-
 export function detect(name: string, rows: string[][]): Table {
   const cleaned = rows.map((row) => row.map((item) => item.trim())).filter((row) => row.some(Boolean));
   if (!cleaned.length) throw new Error(name + " 没有内容");
@@ -104,13 +110,35 @@ export function detect(name: string, rows: string[][]): Table {
     const index = first.findIndex((h) => aliases[field].includes(h));
     if (index >= 0) columns[field] = index;
   }
-  let language: LanguageCode = "ca-ES";
-  if (columns.word == null && columns.esMeaning != null && columns.zhMeaning != null) {
-    language = "es-ES";
-    columns.word = columns.esMeaning;
-    delete columns.esMeaning;
+  // Named language columns can be the source or the translation (e.g. French,English).
+  const named = cleaned[0].map((h, i) => {
+    // Do not mistake short words or metadata such as day and ipa for a language header.
+    if (["cn", "ipa", "day", "tag", "id"].includes(first[i]) || /^[a-z]{3}$/i.test(h)) return null;
+    return normalizeLanguage(h);
+  });
+  if (columns.zhMeaning === 0 && columns.word == null && named[0] && named[1]) {
+    columns.word = 0;
+    columns.zhMeaning = 1;
+  }
+  if (columns.word == null) {
+    const src = named.findIndex((code, i) => code && i !== columns.zhMeaning);
+    if (src >= 0) columns.word = src;
+  }
+  if (columns.word != null && columns.zhMeaning == null) {
+    const dest = named.findIndex((code, i) => code && i !== columns.word);
+    if (dest >= 0) columns.zhMeaning = dest;
+  }
+  for (const field of ["esMeaning", "enMeaning"] as const) {
+    if (columns[field] === columns.word || columns[field] === columns.zhMeaning) delete columns[field];
   }
   const header = (columns.zhMeaning != null || columns.word != null) && Object.keys(columns).length > 1;
+  const source = header ? (columns.word ?? 0) : 0;
+  const language =
+    (header && named[source]) ||
+    inferLanguage(
+      name,
+      cleaned.slice(Number(header), 41).map((r) => r[source] ?? "")
+    );
   return { name, rows: cleaned, header, language, columns: header ? columns : { word: 0, zhMeaning: 1 } };
 }
 
@@ -179,19 +207,12 @@ export function preview(tables: Table[], state: VocabState) {
       const col = (field: Field) => row[table.columns[field] ?? -1] || "";
       const issue = (s: string) => errors.push((table.name || "词表") + " · 第 " + (i + 1 + offset) + " 行，" + s);
       const name = col("book") || table.name.trim();
-      const lang = clean(col("language"));
-      const language = !lang
-        ? table.language
-        : spanish.includes(lang)
-          ? "es-ES"
-          : catalan.includes(lang)
-            ? "ca-ES"
-            : null;
+      const language = normalizeLanguage(col("language") || table.language);
       const planDate = parseDate(col("planDate"));
       if (!name) return issue("请填写词书名");
-      if (!language) return issue("语言需为 ca 或 es");
+      if (!language) return issue("请检查语言代码，例如 en、fr、ja 或 ar-SA");
       if (planDate === undefined) return issue("无效日期，请用 YYYY-MM-DD");
-      if (!col("word") || !col("zhMeaning")) return issue("缺少单词或中文释义");
+      if (!col("word") || !col("zhMeaning")) return issue("缺少单词或释义");
       if (table.columns.word === table.columns.zhMeaning) return issue("单词和释义不能是同一列");
       const entry: WordFields = {
         ...emptyFields,

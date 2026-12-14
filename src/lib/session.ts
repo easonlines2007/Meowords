@@ -9,6 +9,7 @@ export interface Prompt {
   id: string;
   phase: Phase;
   missed: boolean;
+  seconds?: number;
 }
 export interface Result {
   id: string;
@@ -66,21 +67,26 @@ export function begin(mode: Mode, available: VocabWord[], pool: VocabWord[]): Ro
 }
 
 // Each new word is seen with progressively fewer cues. Only its last judgement changes FSRS.
-export function advance(round: Round, word: VocabWord, answer: ReviewRating): Round {
+export function advance(round: Round, word: VocabWord, answer: ReviewRating, seconds = 0): Round {
   const [prompt, ...pending] = round.pending;
   const missed = prompt.missed || answer === "again" || answer === "hard";
   if (answer !== "mastered" && (prompt.phase === "choice" || prompt.phase === "context")) {
     const phase = prompt.phase === "choice" && word.example ? "context" : "recall";
-    pending.splice(Math.min(3, pending.length), 0, { id: word.id, phase, missed });
+    pending.splice(Math.min(3, pending.length), 0, {
+      id: word.id,
+      phase,
+      missed,
+      seconds: (prompt.seconds ?? 0) + seconds
+    });
     return { pending, results: round.results };
   }
   const rating = answer === "good" && missed ? "hard" : answer;
   return { pending, results: [...round.results, { id: word.id, rating }] };
 }
 
-export function matchesSpelling(input: string, expected: string) {
+export function matchesSpelling(input: string, expected: string, lang?: string) {
   const normalize = (text: string) =>
-    text.normalize("NFC").trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+    text.normalize("NFC").trim().toLocaleLowerCase(lang).replace(/[’‘]/g, "'").replace(/\s+/g, " ");
   return normalize(input) === normalize(expected);
 }
 

@@ -1,8 +1,7 @@
 import type { Card } from "ts-fsrs";
 import type { SpeechSettings } from "@/lib/speech";
 
-export type LanguageCode = "ca-ES" | "es-ES";
-export const languages = { "ca-ES": "加泰语", "es-ES": "西班牙语" };
+export type LanguageCode = string;
 export type Grade = "again" | "hard" | "good" | "easy";
 export type ReviewRating = Grade | "mastered";
 export type ViewKey = "learn" | "books" | "stats" | "settings";
@@ -46,6 +45,8 @@ export interface ReviewLogItem {
   rating: ReviewRating;
   date: string;
   createdAt: string;
+  seconds?: number;
+  kind?: "learn" | "review";
 }
 
 export interface VocabState {
@@ -95,7 +96,7 @@ export function createId() {
 }
 
 export function identity({ word, language }: WordFields) {
-  return language + ":" + word.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
+  return language + ":" + word.trim().normalize("NFC").toLocaleLowerCase(language).replace(/\s+/g, " ");
 }
 export function splitTags(tags: string) {
   return [

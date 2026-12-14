@@ -1,3 +1,4 @@
+import { normalizeLanguage } from "./language";
 import { z } from "zod";
 import { createEmptyCard, State } from "ts-fsrs";
 import { createSeedWords } from "@/data/seedWords";
@@ -24,6 +25,7 @@ const speech = z.object({
   catalanVoiceLang: z.string(),
   rate: z.number().min(0.5).max(1.5),
   allowCatalanFallback: z.boolean(),
+  voiceByLanguage: z.record(z.string(), z.string()).optional(),
   autoSpeak: z.boolean()
 });
 const fields = z.object({
@@ -49,7 +51,10 @@ const current = z.object({
     fields.extend({
       id,
       bookId: id,
-      language: z.enum(["ca-ES", "es-ES"]),
+      language: z
+        .string()
+        .refine((v) => !!normalizeLanguage(v))
+        .transform((v) => normalizeLanguage(v)!),
       tags: z.array(z.string()),
       planDate: day.nullable(),
       isFavorite: z.boolean(),
@@ -71,7 +76,13 @@ const current = z.object({
         .nullable()
     })
   ),
-  reviewLog: z.array(logFields.extend({ rating: z.enum(["again", "hard", "good", "easy", "mastered"]) }))
+  reviewLog: z.array(
+    logFields.extend({
+      seconds: count.optional(),
+      kind: z.enum(["learn", "review"]).optional(),
+      rating: z.enum(["again", "hard", "good", "easy", "mastered"])
+    })
+  )
 });
 
 const legacyDay = z.preprocess((value) => {
