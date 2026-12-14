@@ -142,14 +142,26 @@
   }
 }
 
-/* iOS overlays light status icons on the wallpaper in standalone mode. */
 @media (display-mode: standalone) {
-  body::after {
+  /* Keep the home sky continuous through the status bar and during overscroll. */
+  html:has(.landing),
+  body:has(.landing) {
+    background-color: var(--sky);
+    overscroll-behavior-y: none;
+  }
+  .landing {
+    background-color: var(--sky);
+  }
+  .landing .wallpaper {
+    position: absolute;
+  }
+  /* Pale reading surfaces need contrast for white system icons. */
+  body:has(.innerPage, .immersive)::after {
     content: "";
     position: fixed;
     inset: 0 0 auto;
-    height: calc(var(--safeTop) * 1.25);
-    background: linear-gradient(to bottom, #201b3f66 0%, #201b3f50 48%, transparent);
+    height: calc(var(--safeTop) * 2);
+    background: linear-gradient(#29234455, transparent);
     pointer-events: none;
     z-index: 10;
   }

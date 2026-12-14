@@ -24,6 +24,17 @@ import { Books } from "./Books";
 import { Stats } from "./Stats";
 import { Preferences } from "./Preferences";
 
+// Sampled from the top of each portrait crop for iOS system surfaces.
+const skyColors: Record<string, string> = {
+  rose: "#a4a1df",
+  tide: "#a9d7de",
+  ridge: "#9fc0f0",
+  glacier: "#9cb6db",
+  honey: "#e4d2c6",
+  meadow: "#bdd3bb",
+  cloud: "#9bafef"
+};
+
 const tabs = [
   { id: "learn", label: "学习", icon: GraduationCap },
   { id: "books", label: "词书", icon: BookOpen },
@@ -128,6 +139,15 @@ export function VocabApp() {
 
   const date = now.toDateString();
   const days = useMemo(() => streak(data?.state.reviewLog ?? [], now), [data?.state.reviewLog, date]);
+  const today = toDateKey(now);
+  const scene = preview?.day === today ? preview.name : dailyScene(now);
+  const sky = skyColors[scene];
+  const theme = view === "learn" && !mode ? sky : "#eae6ed";
+  useEffect(() => {
+    document.documentElement.style.setProperty("--sky", sky);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
+  }, [sky, theme]);
+
   if (error)
     return (
       <main className="shell">
@@ -165,9 +185,7 @@ export function VocabApp() {
   const book = state.books.find((b) => b.id === state.activeId)!;
   const words = state.words.filter((w) => w.bookId === book.id);
   const plan = dailyPlan(words, book.limit, now);
-  const today = toDateKey(now);
   const checkins = new Set([...(state.checkins || []), ...state.reviewLog.map((log) => log.date)]);
-  const scene = preview?.day === today ? preview.name : dailyScene(now);
   const launch = (next: Mode | null) => {
     stopSpeech();
     setMode(next);
