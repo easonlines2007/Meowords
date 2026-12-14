@@ -1,200 +1,95 @@
-# 加泰语背单词 Web App
+# Mot a Mot · 加泰语背单词
 
-一个面向中文母语者学习加泰语的轻量背单词 PWA，也支持以后添加西班牙语单词。项目使用 Next.js、React、TypeScript，数据保存在浏览器 localStorage，不需要登录、数据库或 OpenAI API。
-
-## 功能
-
-- 今日复习：只显示 `dueDate <= 今天` 的单词
-- 单词卡片：默认隐藏答案，点击后显示中文释义、发音提示、例句、翻译和备注
-- 系统发音：加泰语 `ca-ES`，西班牙语 `es-ES`
-- 加泰语语音诊断：可查看浏览器 voices，优先使用 Montse / `ca-ES` / `ca`
-- 三种反馈：认识、模糊、不认识
-- 简化 SM-2 / Anki 风格间隔重复
-- 全部词库、搜索、收藏重点词、今日待复习筛选
-- 添加加泰语 / 西班牙语单词
-- 导入 Anki / CSV 背单词计划表
-- 学习统计
-- PWA：manifest、图标、Service Worker，可添加到手机主屏幕
-- 内置 50+ 个加泰语常用词
+为中文母语者设计的加泰语 / 西班牙语学习 PWA。内置 54 个加泰语词条，支持独立词书、间隔复习和离线学习，无需登录。应用使用 Next.js 15、React 19 和 TypeScript。
 
 ## 本地运行
 
-```bash
-pnpm install
+使用项目指定的 pnpm 11.0.7。开发时执行以下命令，在浏览器打开 [localhost:3000](http://localhost:3000)。
+
+```sh
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开：
+生产预览前先停止开发服务器。离线缓存只在生产模式启用。
 
-```text
-http://localhost:3000
-```
-
-如果你使用 npm：
-
-```bash
-npm install
-npm run dev
-```
-
-## 构建检查
-
-```bash
+```sh
 pnpm typecheck
+pnpm test
 pnpm build
+pnpm start
 ```
 
-## 加泰语发音设置
+## 怎么学习
 
-进入“设置”页，可以看到“加泰语发音设置”和“语音诊断”。
+1. 首页点词书名切换词书或调整每日上限。右上角可签到、预览背景和进入设置。按本地日期每天轮换一幅[风景](docs/backgrounds.md)，手动换图仅当天有效。
+2. 点「Learn」学习新词，每组最多 10 词。依次进行选词义、例句回忆和独立回忆。每个阶段之间穿插其他单词。词书缺少例句或可用的干扰选项时会跳过相应环节。
+3. 点「Review」复习到期词，选择认识、模糊或忘记了，再查看例句、翻译与笔记。点「记错了」可以改判。暂时没有到期词时，可进行不改变复习排期的自由练习。
+4. 点语音图标朗读，点小乌龟慢读。顶部可以撤销上一步、收藏、标记熟词或编辑单词。当天在同一标签页重新进入学习或复习，可以接着未完成的一组继续。
+5. 每组结束可拼全部、拼错词或直接看小结。拼写区提供重音字符键，会检查重音和加泰语间隔号。拼写结果只用于本组小结。
 
-- App 会读取 `window.speechSynthesis.getVoices()`。
-- 自动优先选择 Montse，其次选择 `ca-ES` / `ca` / Catalan / Català 相关 voice。
-- 如果你在 macOS 已安装 Montse，通常会自动显示为当前加泰语 voice。
-- 也可以手动选择任意 voice，选择会保存到 localStorage。
-- 语速可选：慢速 `0.75`、正常 `1.0`、稍快 `1.15`。
-- 点击“测试加泰语发音”会朗读：`Bon dia, em dic Eason. Estic aprenent català.`
+### 排期逻辑
 
-默认不会用 `es-ES` 朗读加泰语。只有你在设置里手动选择了西班牙语 voice，或勾选 fallback，才会使用非加泰语语音。
+- 使用 `ts-fsrs` 的 FSRS 调度器，目标记忆保持率为 90%，关闭间隔随机扰动。记忆状态按词保存。新词在最终回忆后计分一次。之前答错或使用提示时，即使最后答对也按「模糊」排期。
+- 到期词按时间排序。有待复习词时，开始新词前会提示优先复习。短时巩固按分钟排期，长期复习以本地日历日为准。停留在页面时每 10 秒检查一次，切回窗口也会刷新。
+- 每本书默认每天 20 个新词，允许设置 0–200，设为 0 仅复习。当天已首次学习的词只占一次名额，复习和巩固不占新词名额。今日进度中，仍需当天巩固的词计入待复习。
+- 内置词书按原始顺序出卡。导入词按行顺序出卡，有未来日期的词会等到计划日。
+- 「已掌握」暂停排期，可随时恢复。统计按词书筛选，连续学习天数跨全部词书计算。完成学习会自动签到。手动签到不会改变学习天数。
 
-## 导入 CSV
+## 导入自己的词表
 
-进入“词库”页，使用“导入 Anki / CSV 计划表”入口选择 `.csv` 文件。CSV 需要包含这些字段：
+进入「词书 → 导入词表」。支持多选、拖放或粘贴。文件在浏览器内解析，可下载 [示例 CSV](public/wordlist.csv)。
+
+最简单的词表只需要两列。
 
 ```csv
-day,date,theme,catalan,zh,es,en,tags
+单词,中文释义
+Bon dia,早上好
+Gràcies,谢谢
 ```
 
-字段映射：
+- 支持 UTF-8 的 CSV、TSV、TXT、JSON 对象数组和 Excel .xlsx。Anki 可使用纯文本导出（Front / Back），不读取 .apkg。旧版的 day/date/theme/catalan/zh/es/en/tags 表也能识别。
+- 无表头时，默认前两列对应单词和中文。表头未正确识别时，可勾选「首行为表头」并调整列对应关系。预览会列出目标词书、样例、重复和异常行。
+- 文件名默认用作词书名。一个 Excel 有多个非空工作表时按工作表名建书。「词书」列优先，可把多本书放在一个文件里。同名词书追加导入。只想追加到现有词书时，可把默认词书名改为该书名，并忽略「词书」列。
+- 同一词书内按语言和规范化后的拼写去重，忽略大小写、多余空格和等价 Unicode 写法，保留音标重音差异。重复项不会改写原词、释义或进度。相同单词在不同词书中独立学习。
+- 确认导入后会打开第一本有新增词条的书。可在词表搜索词条、例句、中文、西英释义和标签，也可以按主题、天数、标签、状态或收藏筛选。
 
-- `catalan` -> 单词 / 短语
-- `zh` -> 中文释义
-- `es` -> 西班牙语对照
-- `en` -> 英语对照
-- `theme` -> 主题
-- `day` -> 学习天数，例如 `D01`
-- `date` -> 计划日期
-- `tags` -> 标签，支持逗号、分号、竖线、顿号分隔
+| 内容 | 可识别表头举例 | 说明 |
+| --- | --- | --- |
+| 单词 | 单词、word、catalan、front | 必需 |
+| 中文 | 中文释义、zh、meaning、back | 必需 |
+| 词书 | 词书、book、deck | 空白时用默认书名 |
+| 语言 | 语言、language、lang | ca 或 es，默认加泰语，可在预览里修改 |
+| 发音 | 音标、ipa、pronunciationHint | 按原文展示 |
+| 例句与翻译 | 例句、example / 例句翻译、exampleZh | 例句可朗读 |
+| 对照 | es、en | 西语、英语 |
+| 首次学习日期 | 计划日期、date、planDate | 建议 YYYY-MM-DD，留空即可参加今日新词排队 |
+| 分类 | theme、day、tags | 标签支持逗号、分号、竖线或顿号 |
+| 其他 | 备注、notes | 用法或记忆提示 |
 
-导入规则：
+## 发音
 
-- 导入词条固定为加泰语 `ca`。
-- `pronunciationHint` 默认等于 `catalan`。
-- 如果没有例句字段，不会报错。
-- CSV 的 `date` 会作为 `planDate`，表示这个词计划首次学习的日期。
-- 有 `date` 的导入词会保持 `status = new`，`dueDate = planDate`。
-- 没有 `date` 的导入词会保持 `status = new`，`dueDate = null`，不会进入今日复习。
-- 重复词按 `catalan + language` 跳过。
-- 导入完成后会显示成功、跳过重复、失败数量。
+使用浏览器的 Web Speech API，读取设备上可用的语音。新安装默认在出词及揭晓时朗读，升级时沿用原有设置。加泰语默认优先 Montse，西班牙语匹配西语声音。设置页可试听、选择加泰语声音、设置语速和自动朗读。只有经用户开启，缺少加泰语语音时才允许西语替代，并在播放时提醒。
 
-导入后可以在词库里搜索加泰语、中文、西语、英语、主题和标签，也可以按 day、theme、tags、收藏和今日待复习筛选。
+如果没有匹配的声音，可在系统的朗读或语音设置中安装对应声音并重新打开应用。部分浏览器要求用户先点一次播放，部分系统语音需要联网。音标和例句需要由词表提供。
 
-## 手机添加到主屏幕
+## 本地数据、升级和备份
 
-本地开发时，手机通常需要访问同一局域网内的电脑地址。部署到 Vercel 后，用手机打开 HTTPS 链接：
+- 单词、学习记录和设置保存在当前浏览器的 IndexedDB。不同设备、浏览器、域名或端口不会自动同步。需要换设备、网址或清理浏览器前，在「设置」下载 JSON，再到目标浏览器恢复。
+- 在原地址第一次打开新版，若有旧版 `catalan-vocab-app-state-v1`，会迁到「我的原词库」，保留原始 localStorage 内容、词条、收藏、旧记录、每日限额和到期日期。旧算法没有 FSRS 记忆参数，迁移时用旧间隔估算初始稳定性。没有日期的新词也能按每日限额参加学习。
+- 恢复备份会校验版本、编号和引用关系，确认后替换当前全部数据。合并新词请用「导入词表」。重置或删除前建议先下载备份。
+- 一次评分在同一事务中写入词条、日志及版本号。多标签页同时操作时，过期的写入会被拒绝，并重新载入本地版本。
+- 离线缓存要求生产模式和 HTTPS 或 localhost。手机用局域网 HTTP 地址可以联网预览。首次联网等缓存完成后可离线打开、学习及导入词表。iPhone 可在 Safari 的分享菜单选择「添加到主屏幕」。部署至 Vercel 可使用 Next.js 默认构建设置。
 
-- iPhone Safari：分享按钮 -> 添加到主屏幕
-- Android Chrome：菜单 -> 添加到主屏幕 / 安装应用
+## 代码入口
 
-## 部署到 Vercel
-
-1. 把项目推送到 GitHub。
-2. 打开 [Vercel](https://vercel.com) 并导入这个仓库。
-3. Framework Preset 选择 `Next.js`。
-4. Build Command 保持默认：`next build`。
-5. 点击 Deploy。
-
-部署完成后，Vercel 会给你一个 HTTPS 链接。手机打开这个链接即可使用，也可以添加到主屏幕。
-
-## 部署到 Vercel 并在手机长期使用
-
-网站部署到 Vercel 后，即使 Mac 关机，手机也能通过 Vercel 的 HTTPS 链接访问。应用是完全本地优先的 PWA：所有学习数据都保存在当前浏览器的 localStorage 里，不需要登录、后端或云数据库。
-
-### 1. 本地检查
-
-```bash
-pnpm install
-pnpm typecheck
-pnpm build
-```
-
-### 2. 推送到 GitHub
-
-如果这个文件夹还不是 Git 仓库，可以执行：
-
-```bash
-git init
-git add .
-git commit -m "Initial deploy"
-git branch -M main
-git remote add origin <你的 GitHub 仓库地址>
-git push -u origin main
-```
-
-项目已经包含 `.gitignore`，会忽略 `node_modules`、`.next`、`.env`、系统文件和 TypeScript 构建缓存。
-
-### 3. Vercel 部署
-
-1. 打开 [Vercel](https://vercel.com)。
-2. 点击 `Add New Project`。
-3. 选择 `Import GitHub Repository`，导入刚才的仓库。
-4. Framework 选择 `Next.js`。
-5. Install Command 使用 `pnpm install`。
-6. Build Command 使用 `pnpm build`。
-7. Output Directory 保持默认，不要填写。
-8. 点击 `Deploy`。
-
-Vercel 会根据 `package.json` 和 `pnpm-lock.yaml` 识别 pnpm 项目。部署成功后，会得到一个 HTTPS 链接。
-
-### 4. 手机长期使用
-
-1. 用手机 Safari / Chrome 打开 Vercel 提供的 HTTPS 链接。
-2. iPhone：Safari 分享按钮 -> 添加到主屏幕。
-3. Android：Chrome 菜单 -> 添加到主屏幕 / 安装应用。
-
-以后 Mac 不开机也能访问；只要 Vercel 项目在线、手机有网络，就可以打开这个背单词 App。PWA 会缓存基础页面，网络短暂不可用时也尽量能打开已有页面。
-
-## 数据说明
-
-所有数据都保存在当前浏览器的 localStorage 里：
-
-- 复习进度
-- 收藏重点词
-- 自己添加的单词
-- 复习记录
-- 语音设置
-- CSV 导入的词库
-
-应用启动流程是：读取 localStorage -> normalize/migration -> 显示背单词 UI。复习、收藏、添加、导入等操作都会立即更新页面，并保存回 localStorage。
-
-不同设备之间不会自动同步。换手机、换浏览器或清理浏览器数据可能丢失学习记录；可以在“设置”页导出 JSON 备份，再在新设备导入。
-
-## 复习算法
-
-每个单词包含：
-
-- `status`：`new` 未学习、`learning` 短期巩固、`review` 长期复习
-- `planDate`：CSV 里的计划首次学习日期，可为空
-- `firstLearnedAt`：第一次点击认识 / 模糊 / 不认识的日期
-- `repetitions`：连续记住次数
-- `intervalDays`：当前间隔天数
-- `easeFactor`：难度系数，默认 `2.5`
-- `dueDate`：下次复习日期
-- `lapses`：遗忘次数
-- `lastReviewedAt`：上次复习日期
-
-今日复习页面会先显示到期复习词，再显示今日新词：
-
-- 到期复习词：`status` 是 `learning` 或 `review`，并且 `dueDate <= 今天`
-- 今日新词：`status = new`，并且 `planDate <= 今天` 或 `dueDate <= 今天`
-- 每日新词受设置里的 `dailyNewLimit` 限制，默认 `40`
-- 到期复习词不受 `dailyNewLimit` 限制
-
-反馈规则：
-
-- 不认识：进入 `learning`，`repetitions = 0`，`intervalDays = 0`，`dueDate = 今天`，`lapses + 1`
-- 模糊：进入或保持 `learning`，`intervalDays = 1`，`dueDate = 明天`
-- 认识：第一次 1 天后，第二次 3 天后，第三次 7 天后并进入 `review`
-- 长期复习：`intervalDays = round(intervalDays * easeFactor)`，`easeFactor` 最高 `3.0`
-
-旧数据会自动迁移：如果词条已有 `planDate` 但缺少 `status`，会恢复为 `new`，并把 `dueDate` 设置回 `planDate`，避免旧导入的大词库一次性全部进入今日复习。核心算法在 `src/lib/review.ts`，迁移逻辑在 `src/lib/storage.ts`。
+| 模块 | 用途 |
+| --- | --- |
+| [首页](src/components/Home.tsx) / [学习](src/components/Learn.tsx) / [小结](src/components/RoundEnd.tsx) | 切换词书、触屏答题、拼写和回顾 |
+| [分组](src/lib/session.ts) | 学习阶段、重试、拼写判定、每日背景 |
+| [复习](src/lib/review.ts) | FSRS 预测、排期与今日计划 |
+| [词表导入](src/lib/csvImport.ts) | 读取、识别列、预览与分书 |
+| [存储](src/lib/storage.ts) / [备份](src/lib/backup.ts) | 事务、校验和旧版迁移 |
+| [发音](src/lib/speech.ts) | 系统发音选择与播放 |
+| [测试](tests) | 调度、迁移、导入、语音与存储回归用例 |
+| [每日背景](docs/backgrounds.md) / [插画记录](docs/art.md) | 背景和词书封面的生成提示词 |

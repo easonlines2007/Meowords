@@ -1,13 +1,14 @@
-export type LanguageCode = "ca" | "ca-ES" | "es-ES";
+import type { Card } from "ts-fsrs";
+import type { SpeechSettings } from "@/lib/speech";
 
-export type ReviewRating = "known" | "fuzzy" | "unknown" | "mastered";
-export type WordStatus = "learning" | "review" | "mastered";
-export type DueDateFilter = "all" | "today" | "future" | "unscheduled";
+export type LanguageCode = "ca-ES" | "es-ES";
+export const languages = { "ca-ES": "加泰语", "es-ES": "西班牙语" };
+export type Grade = "again" | "hard" | "good" | "easy";
+export type ReviewRating = Grade | "mastered";
+export type ViewKey = "learn" | "books" | "stats" | "settings";
+export type Memory = Omit<Card, "due" | "last_review"> & { due: string; last_review?: string };
 
-export type ViewKey = "review" | "library" | "add" | "stats" | "settings";
-
-export interface VocabWord {
-  id: string;
+export interface WordFields {
   language: LanguageCode;
   word: string;
   pronunciationHint: string;
@@ -19,22 +20,24 @@ export interface VocabWord {
   notes: string;
   theme: string;
   studyDay: string;
-  status: WordStatus;
-  planDate: string | null;
-  firstLearnedAt: string | null;
-  dueDate: string | null;
-  nextReview: string | null;
-  lapses: number;
-  lastReviewedAt: string | null;
   tags: string[];
-  easeFactor: number;
-  interval: number;
-  intervalDays: number;
-  repetitions: number;
+  planDate: string | null;
+}
+
+export interface VocabWord extends WordFields {
+  id: string;
+  bookId: string;
   isFavorite: boolean;
-  createdAt: string;
-  updatedAt: string;
-  lastRating?: ReviewRating;
+  mastered: boolean;
+  lastStudiedAt: string | null;
+  firstLearnedAt: string | null;
+  memory: Memory | null;
+}
+
+export interface Book {
+  id: string;
+  name: string;
+  limit: number;
 }
 
 export interface ReviewLogItem {
@@ -45,12 +48,62 @@ export interface ReviewLogItem {
   createdAt: string;
 }
 
-export interface StoredVocabState {
+export interface VocabState {
+  version: 2;
+  books: Book[];
+  activeId: string;
   words: VocabWord[];
   reviewLog: ReviewLogItem[];
-  settings: {
-    dailyNewLimit: number;
-    dailyNewQueueDate: string | null;
-    dailyNewQueueIds: string[];
+  speech: SpeechSettings;
+  checkins?: string[];
+}
+
+export const STARTER = "starter";
+export const DEFAULT_LIMIT = 20;
+export const emptyFields: WordFields = {
+  language: "ca-ES",
+  word: "",
+  pronunciationHint: "",
+  zhMeaning: "",
+  esMeaning: "",
+  enMeaning: "",
+  example: "",
+  exampleZh: "",
+  notes: "",
+  theme: "",
+  studyDay: "",
+  tags: [],
+  planDate: null
+};
+
+export function newWord(fields: WordFields, bookId: string, id = createId()): VocabWord {
+  return {
+    ...fields,
+    id,
+    bookId,
+    isFavorite: false,
+    mastered: false,
+    lastStudiedAt: null,
+    firstLearnedAt: null,
+    memory: null
   };
+}
+
+export function createId() {
+  const values = crypto.getRandomValues(new Uint32Array(4));
+  return Array.from(values, (n) => n.toString(16).padStart(8, "0")).join("");
+}
+
+export function identity({ word, language }: WordFields) {
+  return language + ":" + word.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
+}
+export function splitTags(tags: string) {
+  return [
+    ...new Set(
+      tags
+        .split(/[,，;；|、]/)
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+    )
+  ];
 }

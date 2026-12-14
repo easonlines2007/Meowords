@@ -24,3 +24,7 @@ tsconfig.tsbuildinfo
 
 # Vercel
 .vercel
+
+# Local browser checks
+output/playwright/
+.playwright-cli/

@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { initialState } from "../src/lib/backup";
+import { dailyPlan, dueTime, review } from "../src/lib/review";
+import {
+  advance,
+  alternatives,
+  begin,
+  candidates,
+  dailyScene,
+  matchesSpelling,
+  roundKey,
+  scenes
+} from "../src/lib/session";
+
+const { words } = initialState();
+
+test("a group interleaves three stages and scores each word only once", () => {
+  const withExamples = words.map((w) => ({ ...w, example: w.word + "!" }));
+  let round = begin("learn", withExamples, withExamples);
+  assert.equal(round.pending.length, 10);
+  const first = withExamples[0].id;
+  const seen: string[] = [];
+  for (let step = 0; round.pending.length; step++) {
+    assert.ok(step < 30);
+    const prompt = round.pending[0];
+    const word = withExamples.find((w) => w.id === prompt.id)!;
+    if (prompt.id === first) seen.push(prompt.phase);
+    const next = advance(round, word, step === 0 ? "again" : "good");
+    if (step === 0) assert.equal(next.pending[3].id, first);
+    if (prompt.phase !== "recall") assert.equal(next.results.length, round.results.length);
+    round = next;
+  }
+  assert.deepEqual(seen, ["choice", "context", "recall"]);
+  assert.equal(round.results.length, 10);
+  assert.equal(new Set(round.results.map((r) => r.id)).size, 10);
+  for (const result of round.results) assert.equal(result.rating, result.id === first ? "hard" : "good");
+});
+
+test("tiny imports skip missing clues and never offer duplicate meanings", () => {
+  const one = { ...words[0], example: "" };
+  const same = { ...words[1], zhMeaning: one.zhMeaning };
+  const pool = [one, same];
+  assert.equal(begin("learn", [one], pool).pending[0].phase, "recall");
+  assert.equal(begin("learn", [{ ...one, example: "Hola!" }], pool).pending[0].phase, "context");
+  const options = alternatives(one, [...pool, ...words.slice(2)]);
+  assert.equal(options.length, 4);
+  assert.ok(options.includes(one));
+  assert.equal(new Set(options.map((o) => o.zhMeaning)).size, 4);
+  const choice = begin("learn", [one], words);
+  assert.equal(advance(choice, one, "good").pending[0].phase, "recall");
+  assert.deepEqual(advance(choice, one, "mastered").results, [{ id: one.id, rating: "mastered" }]);
+});
+
+test("due, new and unscheduled practice are independent", () => {
+  const now = new Date("2026-12-14T11:00:00");
+  const overdue = review(words[0], "again", now).updated;
+  const future = review(words[1], "good", now).updated;
+  const mastered = review(words[2], "mastered", now).updated;
+  const pool = [overdue, future, mastered, words[3]];
+  const plan = dailyPlan(pool, 10, new Date(dueTime(overdue)));
+  assert.deepEqual(candidates("learn", plan, pool), [words[3]]);
+  assert.deepEqual(candidates("review", plan, pool), [overdue]);
+  assert.deepEqual(candidates("practice", plan, pool), [overdue, future, words[3]]);
+  const round = begin("review", [overdue], pool);
+  assert.equal(round.pending[0].phase, "review");
+  assert.equal(advance(round, overdue, "hard").pending.length, 0);
+});
+
+test("spelling accepts equivalent accents and apostrophes but requires the right diacritics", () => {
+  assert.equal(matchesSpelling(" ADÉU  ".normalize("NFD"), "adéu"), true);
+  assert.equal(matchesSpelling("l’aigua", "l'aigua"), true);
+  assert.equal(matchesSpelling("adeu", "adéu"), false);
+  assert.equal(matchesSpelling("collaborar", "col·laborar"), false);
+});
+
+test("wallpapers repeat weekly and suspended rounds use the local day, book and mode", () => {
+  const day = (offset: number) => new Date(2026, 11, 14 + offset, 0, 1);
+  assert.deepEqual(
+    Array.from({ length: 7 }, (_, i) => dailyScene(day(i))),
+    scenes.map(([id]) => id)
+  );
+  assert.equal(new Set(scenes.map(([id]) => id)).size, 7);
+  assert.equal(dailyScene(day(0)), dailyScene(day(7)));
+  const key = roundKey("first", "learn", day(0));
+  assert.notEqual(key, roundKey("first", "learn", day(1)));
+  assert.notEqual(key, roundKey("second", "learn", day(0)));
+  assert.notEqual(key, roundKey("first", "review", day(0)));
+});

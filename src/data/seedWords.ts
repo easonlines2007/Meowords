@@ -1,5 +1,5 @@
 import type { VocabWord } from "@/types/vocab";
-import { createDefaultMemoryFields } from "@/lib/review";
+import { emptyFields, newWord, STARTER } from "@/types/vocab";
 
 type SeedEntry = Pick<
   VocabWord,
@@ -10,7 +10,7 @@ const catalanSeedEntries: SeedEntry[] = [
   {
     language: "ca-ES",
     word: "hola",
-    pronunciationHint: "类似“奥拉”",
+    pronunciationHint: "/ˈɔ.lə/",
     zhMeaning: "你好",
     example: "Hola, com estàs?",
     exampleZh: "你好，你怎么样？",
@@ -496,14 +496,7 @@ const catalanSeedEntries: SeedEntry[] = [
 ];
 
 export function createSeedWords(): VocabWord[] {
-  return catalanSeedEntries.map((entry, index) => ({
-    id: `seed-ca-${String(index + 1).padStart(3, "0")}`,
-    ...entry,
-    esMeaning: "",
-    enMeaning: "",
-    theme: "常用词",
-    studyDay: "",
-    tags: ["内置词库"],
-    ...createDefaultMemoryFields()
-  }));
+  return catalanSeedEntries.map((entry, index) => newWord({
+    ...emptyFields, ...entry, theme: "常用词", tags: ["内置词库"]
+  }, STARTER, `seed-ca-${String(index + 1).padStart(3, "0")}`));
 }

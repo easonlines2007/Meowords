@@ -1,6 +1,6 @@
 {
-  "name": "加泰语背单词",
-  "short_name": "背单词",
+  "name": "Mot a Mot · 加泰语背单词",
+  "short_name": "Mot a Mot",
   "id": "/",
   "description": "中文母语者学习加泰语和西班牙语的轻量背单词 PWA",
   "start_url": "/",
@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "browser"],
   "orientation": "portrait",
-  "background_color": "#f7f2e8",
-  "theme_color": "#287c63",
+  "background_color": "#eae6ed",
+  "theme_color": "#eae6ed",
   "icons": [
     {
       "src": "/icon-192.png",

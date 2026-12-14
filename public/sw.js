@@ -1,75 +1,79 @@
-const CACHE_NAME = "catalan-vocab-app-v5";
-const APP_SHELL = [
-  "/",
+const CACHE = "catalan-vocab-app-v8";
+const PUBLIC = [
   "/manifest.webmanifest",
+  ...["rose", "rose-mobile", "tide", "ridge", "meadow", "honey", "cloud", "glacier"].map(
+    (name) => "/scenes/" + name + ".webp"
+  ),
+  "/catala.webp",
+  "/wordlist.csv",
+  "/mark.svg",
   "/icon.svg",
   "/icon-192.png",
   "/icon-512.png",
-  "/apple-touch-icon.png",
-  "/apple-touch-icon-precomposed.png",
-  "/apple-touch-icon-240x240.png",
-  "/apple-touch-icon-240x240-precomposed.png"
+  "/apple-touch-icon.png"
 ];
 
-function shouldCacheRequest(request) {
-  const url = new URL(request.url);
-  return (
-    url.origin === self.location.origin &&
-    (APP_SHELL.includes(url.pathname) || url.pathname.startsWith("/_next/static/"))
-  );
+// Cache the HTML with its matching Next.js chunks even on the first uncontrolled visit.
+async function installShell() {
+  const cache = await caches.open(CACHE);
+  const page = await fetch("/", { cache: "reload" });
+  if (!page.ok) throw new Error("Cannot fetch app shell");
+  const html = await page.clone().text();
+  const assets = new Set(PUBLIC);
+  for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) assets.add(match[1]);
+  await cache.addAll([...assets]);
+  const styles = [...assets].filter((url) => url.includes(".css"));
+  const fonts = new Set();
+  for (const url of styles) {
+    const css = await (await cache.match(url)).text();
+    for (const match of css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)) {
+      const font = new URL(match[1], new URL(url, self.location.origin));
+      if (font.origin === self.location.origin && font.pathname.includes("-latin-")) fonts.add(font.href);
+    }
+  }
+  await cache.addAll([...fonts]);
+  await cache.put("/", page);
+  await self.skipWaiting();
 }
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", (event) => event.waitUntil(installShell()));
+self.addEventListener("activate", (event) =>
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL);
-    })
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
-    })
-  );
-  self.clients.claim();
-});
+    (async () => {
+      for (const key of await caches.keys()) {
+        if (key.startsWith("catalan-vocab-app-") && key !== CACHE) await caches.delete(key);
+      }
+      await self.clients.claim();
+    })()
+  )
+);
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
-    return;
-  }
-
-  if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put("/", responseClone);
-          });
-          return networkResponse;
-        })
-        .catch(() => caches.match("/"))
-    );
-    return;
-  }
-
-  if (!shouldCacheRequest(event.request)) {
-    return;
-  }
-
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const navigation = request.mode === "navigate" && url.pathname === "/";
+  const chunk = url.pathname.startsWith("/_next/static/");
+  if (!navigation && !chunk && !PUBLIC.includes(url.pathname)) return;
   event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        const responseClone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseClone);
-        });
-        return networkResponse;
-      })
-      .catch(() => caches.match(event.request))
+    (async () => {
+      const cache = await caches.open(CACHE);
+      const key = navigation ? "/" : request;
+      const cached = await cache.match(key);
+      if (chunk && cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response.ok && !response.redirected) {
+          try {
+            await cache.put(key, response.clone());
+          } catch {
+            /* Storage may be full. */
+          }
+        }
+        return response.ok ? response : cached || response;
+      } catch {
+        return cached || Response.error();
+      }
+    })()
   );
 });

@@ -1,0 +1,120 @@
+import type { ReviewRating, VocabWord } from "@/types/vocab";
+import { toDateKey } from "./date";
+import type { Plan } from "./review";
+
+export type Mode = "learn" | "review" | "practice";
+export const modeNames = { learn: "学习新词", review: "到期复习", practice: "自由练习" };
+export type Phase = "choice" | "context" | "recall" | "review";
+export interface Prompt {
+  id: string;
+  phase: Phase;
+  missed: boolean;
+}
+export interface Result {
+  id: string;
+  rating: ReviewRating;
+}
+export interface Round {
+  pending: Prompt[];
+  results: Result[];
+}
+export const groupSize = 10;
+
+export function candidates(mode: Mode, plan: Plan, words: VocabWord[]) {
+  if (mode === "practice") return words.filter((w) => !w.mastered);
+  return plan.queue.filter((w) => (mode === "review" ? !!w.memory : !w.memory));
+}
+
+function shuffle<T>(values: T[]) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+export function alternatives(word: VocabWord, words: VocabWord[]) {
+  const options = new Map([[word.zhMeaning, word]]);
+  const shuffled = shuffle(
+    words.filter((w) => w.language === word.language && w.word.toLowerCase() !== word.word.toLowerCase())
+  );
+  for (const w of shuffled) {
+    if (!options.has(w.zhMeaning)) options.set(w.zhMeaning, w);
+    if (options.size === 4) break;
+  }
+  return shuffle([...options.values()]);
+}
+
+export function begin(mode: Mode, available: VocabWord[], pool: VocabWord[]): Round {
+  const selected = (mode === "practice" ? shuffle([...available]) : available).slice(0, groupSize);
+  const pending = selected.map((word): Prompt => {
+    const choose =
+      mode === "learn" &&
+      pool.some(
+        (w) =>
+          w.language === word.language &&
+          w.zhMeaning !== word.zhMeaning &&
+          w.word.toLowerCase() !== word.word.toLowerCase()
+      );
+    return {
+      id: word.id,
+      phase: mode !== "learn" ? "review" : choose ? "choice" : word.example ? "context" : "recall",
+      missed: false
+    };
+  });
+  return { pending, results: [] };
+}
+
+// Each new word is seen with progressively fewer cues. Only its last judgement changes FSRS.
+export function advance(round: Round, word: VocabWord, answer: ReviewRating): Round {
+  const [prompt, ...pending] = round.pending;
+  const missed = prompt.missed || answer === "again" || answer === "hard";
+  if (answer !== "mastered" && (prompt.phase === "choice" || prompt.phase === "context")) {
+    const phase = prompt.phase === "choice" && word.example ? "context" : "recall";
+    pending.splice(Math.min(3, pending.length), 0, { id: word.id, phase, missed });
+    return { pending, results: round.results };
+  }
+  const rating = answer === "good" && missed ? "hard" : answer;
+  return { pending, results: [...round.results, { id: word.id, rating }] };
+}
+
+export function matchesSpelling(input: string, expected: string) {
+  const normalize = (text: string) =>
+    text.normalize("NFC").trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+  return normalize(input) === normalize(expected);
+}
+
+export function roundKey(bookId: string, mode: Mode, now: Date) {
+  return ["mot-session", bookId, mode, toDateKey(now)].join(":");
+}
+
+export function resume(key: string, mode: Mode, available: VocabWord[], pool: VocabWord[]): Round {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (raw) {
+      const round = JSON.parse(raw) as Round;
+      const valid =
+        round.pending.length > 0 &&
+        round.pending.every((p) => available.some((w) => w.id === p.id)) &&
+        round.results.every((r) => pool.some((w) => w.id === r.id));
+      if (valid) return round;
+    }
+  } catch {
+    /* The persistent FSRS queue is the fallback when session storage is disabled. */
+  }
+  return begin(mode, available, pool);
+}
+
+export const scenes = [
+  ["rose", "玫瑰沙丘"],
+  ["tide", "薄荷潮汐"],
+  ["ridge", "远山晨雾"],
+  ["meadow", "晴日草坡"],
+  ["honey", "杏色流沙"],
+  ["cloud", "浮云之上"],
+  ["glacier", "蓝调初雪"]
+] as const;
+
+export function dailyScene(now: Date) {
+  return scenes[(now.getDay() + 6) % 7][0];
+}

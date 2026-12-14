@@ -1,139 +1,108 @@
-import type { ReviewRating, VocabWord } from "@/types/vocab";
+import { createEmptyCard, fsrs, Rating, State, type Card } from "ts-fsrs";
+import {
+  createId,
+  type Grade,
+  type Memory,
+  type ReviewRating,
+  type VocabWord,
+  type ReviewLogItem
+} from "@/types/vocab";
 import { addDaysToDateKey, toDateKey } from "./date";
 
-const MIN_EASE_FACTOR = 1.3;
-const MAX_EASE_FACTOR = 3.0;
-const DEFAULT_EASE_FACTOR = 2.3;
+const scheduler = fsrs({
+  request_retention: 0.9,
+  enable_fuzz: false,
+  learning_steps: ["2m"],
+  relearning_steps: ["5m"]
+});
+const grades = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy } as const;
+export const gradeLabels = { again: "忘记", hard: "模糊", good: "记得", easy: "轻松" };
+export const choices = Object.keys(grades) as Grade[];
 
-function clampEaseFactor(value: number): number {
-  return Math.min(MAX_EASE_FACTOR, Math.max(MIN_EASE_FACTOR, Number(value.toFixed(2))));
+export function serializeCard(card: Card): Memory {
+  return { ...card, due: card.due.toISOString(), last_review: card.last_review?.toISOString() };
 }
 
-export function createDefaultMemoryFields() {
-  const now = new Date().toISOString();
+function getCard(word: VocabWord, now: Date): Card {
+  const m = word.memory;
+  if (!m) return createEmptyCard(now);
+  return { ...m, due: new Date(m.due), last_review: m.last_review ? new Date(m.last_review) : undefined };
+}
 
-  return {
-    status: "learning" as const,
-    planDate: toDateKey(),
-    firstLearnedAt: null,
-    easeFactor: DEFAULT_EASE_FACTOR,
-    interval: 0,
-    intervalDays: 0,
-    repetitions: 0,
-    nextReview: toDateKey(),
-    dueDate: toDateKey(),
-    lapses: 0,
-    lastReviewedAt: null,
-    isFavorite: false,
-    createdAt: now,
-    updatedAt: now
+export function forecast(word: VocabWord, now: Date) {
+  const outcomes = scheduler.repeat(getCard(word, now), now);
+  return (grade: Grade) => {
+    const card = outcomes[grades[grade]].card;
+    const days = card.scheduled_days;
+    // Long intervals follow local calendar days. Minute steps stay exact across midnight.
+    const due = days ? new Date(addDaysToDateKey(days, now) + "T00:00:00") : card.due;
+    const label = days ? days + " 天" : Math.max(1, Math.round((+due - +now) / 60000)) + " 分钟";
+    return { memory: serializeCard({ ...card, due }), label };
   };
 }
 
-export function applyReview(word: VocabWord, rating: ReviewRating): VocabWord {
-  const now = new Date().toISOString();
-  const today = toDateKey();
-  const firstLearnedAt = word.firstLearnedAt ?? today;
-  const baseInterval = Math.max(1, word.interval || word.intervalDays || 1);
-
-  if (word.status === "mastered") {
-    return word;
-  }
-
-  if (rating === "mastered") {
-    return markWordMastered(word);
-  }
-
-  if (rating === "unknown") {
-    const nextReview = addDaysToDateKey(1);
-    return {
-      ...word,
-      status: "learning",
-      firstLearnedAt,
-      repetitions: 0,
-      interval: 1,
-      intervalDays: 1,
-      nextReview,
-      dueDate: nextReview,
-      easeFactor: clampEaseFactor(word.easeFactor - 0.2),
-      lapses: word.lapses + 1,
-      lastReviewedAt: today,
-      lastRating: rating,
-      updatedAt: now
-    };
-  }
-
-  if (rating === "fuzzy") {
-    const isFirstLearning = !word.firstLearnedAt;
-    const nextInterval = isFirstLearning ? 1 : Math.max(1, Math.round(baseInterval * 0.7));
-    const nextReview = addDaysToDateKey(1);
-
-    return {
-      ...word,
-      status: "learning",
-      firstLearnedAt,
-      // 模糊时降低记忆强度，明天再巩固；间隔只保守缩短，不重新拉长。
-      repetitions: word.repetitions,
-      interval: nextInterval,
-      intervalDays: nextInterval,
-      nextReview,
-      dueDate: nextReview,
-      easeFactor: clampEaseFactor(word.easeFactor - 0.05),
-      lastReviewedAt: today,
-      lastRating: rating,
-      updatedAt: now
-    };
-  }
-
-  if (!word.firstLearnedAt) {
-    const nextInterval = 3;
-    const nextReview = addDaysToDateKey(nextInterval);
-
-    return {
-      ...word,
-      status: "review",
-      firstLearnedAt,
-      repetitions: 1,
-      interval: nextInterval,
-      intervalDays: nextInterval,
-      nextReview,
-      dueDate: nextReview,
-      lastReviewedAt: today,
-      lastRating: rating,
-      updatedAt: now
-    };
-  }
-
-  const nextInterval = Math.max(baseInterval + 1, Math.round(baseInterval * word.easeFactor));
-  const nextReview = addDaysToDateKey(nextInterval);
-
-  return {
+export function review(word: VocabWord, rating: ReviewRating, now: Date) {
+  const date = toDateKey(now);
+  const updated: VocabWord = {
     ...word,
-    status: "review",
-    repetitions: word.repetitions + 1,
-    interval: nextInterval,
-    intervalDays: nextInterval,
-    nextReview,
-    dueDate: nextReview,
-    easeFactor: clampEaseFactor(word.easeFactor + 0.05),
-    lastReviewedAt: today,
-    lastRating: rating,
-    updatedAt: now
+    lastStudiedAt: date,
+    firstLearnedAt: word.firstLearnedAt || date,
+    mastered: rating === "mastered",
+    memory: rating === "mastered" ? word.memory : forecast(word, now)(rating).memory
   };
+  const entry: ReviewLogItem = { id: createId(), wordId: word.id, rating, date, createdAt: now.toISOString() };
+  return { updated, entry };
 }
 
-export function markWordMastered(word: VocabWord): VocabWord {
-  const now = new Date().toISOString();
-  const today = toDateKey();
+export function statusOf(word: VocabWord) {
+  if (word.mastered) return "已掌握";
+  if (!word.memory) return "新词";
+  return word.memory.state === State.Review ? "复习" : "巩固";
+}
 
-  return {
-    ...word,
-    status: "mastered",
-    firstLearnedAt: word.firstLearnedAt ?? today,
-    nextReview: null,
-    dueDate: null,
-    lastReviewedAt: today,
-    lastRating: "mastered",
-    updatedAt: now
-  };
+export function dueTime(word: VocabWord) {
+  if (word.mastered) return Infinity;
+  if (word.memory) return Date.parse(word.memory.due);
+  return word.planDate ? Date.parse(word.planDate + "T00:00:00") : 0;
+}
+
+export function dailyPlan(words: VocabWord[], limit: number, now: Date) {
+  const today = toDateKey(now);
+  const tomorrow = +new Date(addDaysToDateKey(1, now) + "T00:00:00");
+  const due: VocabWord[] = [],
+    fresh: VocabWord[] = [];
+  let started = 0,
+    done = 0,
+    waiting = 0,
+    learned = 0,
+    next = Infinity;
+  for (const word of words) {
+    if (word.firstLearnedAt === today) started++;
+    if (word.firstLearnedAt) learned++;
+    const time = dueTime(word);
+    if (word.mastered || time >= tomorrow) {
+      if (word.lastStudiedAt === today) done++;
+      if (word.memory || limit > 0) next = Math.min(next, time);
+    } else if (time > +now) {
+      waiting++;
+      next = Math.min(next, time);
+    } else if (word.memory) due.push(word);
+    else fresh.push(word);
+  }
+  due.sort((a, b) => dueTime(a) - dueTime(b));
+  if (limit > 0 && fresh.length > Math.max(0, limit - started)) next = Math.min(next, tomorrow);
+  const newWords = fresh.slice(0, Math.max(0, limit - started));
+  const queue = due.concat(newWords);
+  const total = queue.length + waiting + done;
+  return { queue, done, total, learned, waiting, next, due: due.length, fresh: newWords.length };
+}
+
+export type Plan = ReturnType<typeof dailyPlan>;
+
+export function streak(log: ReviewLogItem[], now: Date) {
+  const days = new Set(log.map((entry) => entry.date));
+  const offset = days.has(toDateKey(now)) ? 0 : 1;
+  let count = 0;
+  while (days.has(addDaysToDateKey(-offset - count, now))) count++;
+  return count;
 }
