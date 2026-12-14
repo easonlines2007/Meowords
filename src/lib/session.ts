@@ -112,15 +112,22 @@ export function resume(key: string, mode: Mode, available: VocabWord[], pool: Vo
 }
 
 export const scenes = [
-  ["rose", "玫瑰沙丘"],
-  ["tide", "薄荷潮汐"],
-  ["ridge", "远山晨雾"],
-  ["meadow", "晴日草坡"],
-  ["honey", "杏色流沙"],
-  ["cloud", "浮云之上"],
-  ["glacier", "蓝调初雪"]
+  ["382", "蓝花刺猬"],
+  ["383", "兔子小厨"],
+  ["375", "蓝帽文鸟"],
+  ["379", "长耳侍者"],
+  ["372", "笑脸小猫"],
+  ["380", "小羊夜话"],
+  ["374", "绿羽画家"],
+  ["378", "卷毛小狗"],
+  ["381", "月夜小兔"],
+  ["370", "调皮小猫"],
+  ["377", "小狗特调"]
 ] as const;
 
 export function dailyScene(now: Date) {
-  return scenes[(now.getDay() + 6) % 7][0];
+  // Compute an ordinal from local calendar fields, independent of DST.
+  const day =
+    (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 14)) / 86400000;
+  return scenes[((day % scenes.length) + scenes.length) % scenes.length][0];
 }

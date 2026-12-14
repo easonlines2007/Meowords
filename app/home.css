@@ -13,29 +13,12 @@
 }
 .landing,
 .immersive {
-  background: #f1edf3;
   position: relative;
-}
-.wallpaper {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background: var(--scene) 74% center / cover no-repeat;
-}
-.innerPage .wallpaper {
-  display: none;
-}
-.immersive .wallpaper {
-  filter: blur(35px);
-  transform: scale(1.15);
-  opacity: 0.5;
 }
 .immersive {
   overflow: hidden;
   height: 100vh;
   height: 100dvh;
-  background: #fff;
 }
 .top {
   padding-top: var(--safeTop);
@@ -132,9 +115,6 @@ nav .lucide {
   justify-content: space-between;
   align-items: center;
   height: calc(100vh - var(--bar) - var(--safeTop));
-  height: calc(100dvh - var(--bar) - var(--safeTop));
-  min-height: 400px;
-  padding-block: clamp(28px, calc(26vh - var(--bar)), 34vh) max(10vh, var(--safeBottom));
 }
 .greeting {
   display: flex;
@@ -159,14 +139,7 @@ nav .lucide {
   background: currentColor;
 }
 .greeting h1 {
-  font: 480 clamp(46px, 13.7vw, 98px)/1 var(--serif);
-  letter-spacing: -0.043em;
-  word-spacing: 0.075em;
-  margin: 24px 0 16px;
   text-align: center;
-}
-.greeting h1 span {
-  color: #dc643e;
 }
 .bookPicker {
   padding: 9px 16px;
@@ -209,7 +182,6 @@ nav .lucide {
   min-height: 138px;
   padding: 24px 28px 20px;
   gap: 9px;
-  background: linear-gradient(115deg, #ffffffad, #ffffff61);
 }
 .entryName {
   font: 550 42px/1 var(--serif);
@@ -282,9 +254,7 @@ nav .lucide {
 }
 .scenes button span {
   width: 100%;
-  aspect-ratio: 1.9;
-  border-radius: 14px;
-  background-size: cover;
+  background-repeat: no-repeat;
   background-position: center;
 }
 .scenes .lucide {
@@ -301,12 +271,6 @@ nav .lucide {
   from {
     opacity: 0;
     transform: translateY(6px);
-  }
-}
-@media (orientation: portrait) {
-  [data-scene="rose"] .wallpaper {
-    background-image: url(/scenes/rose-mobile.webp);
-    background-position: 50% 40%;
   }
 }
 @media (max-width: 740px) {
@@ -386,18 +350,6 @@ nav .lucide {
     height: 21px;
     width: 21px;
     stroke-width: 1.85;
-  }
-  .welcome {
-    padding-block: clamp(26px, calc(28svh - var(--bar) - var(--safeTop)), 300px) calc(105px + var(--safeBottom));
-    min-height: 410px;
-  }
-  .dateLine {
-    font-size: 14px;
-    letter-spacing: 0.06em;
-  }
-  .greeting h1 {
-    margin: 20px 0 12px;
-    font-size: clamp(44px, 14.4vw, 70px);
   }
   .bookPicker {
     font-size: 13px;
@@ -500,19 +452,5 @@ nav .lucide {
   }
   .brand {
     font-size: 20px;
-  }
-}
-@media (max-aspect-ratio: 3/4) {
-  /* Fit the full moon above the greeting without shrinking the landscape. */
-  .landing:is([data-scene="tide"], [data-scene="ridge"], [data-scene="glacier"]) .wallpaper {
-    background-position-x: 38%;
-  }
-  .landing:is([data-scene="tide"], [data-scene="ridge"], [data-scene="glacier"]) .wallpaper::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--scene) 75% top / auto 62% no-repeat;
-    -webkit-mask-image: linear-gradient(black 25%, transparent 36%);
-    mask-image: linear-gradient(black 25%, transparent 36%);
   }
 }

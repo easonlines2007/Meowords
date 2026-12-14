@@ -67,22 +67,6 @@ button:active:not(:disabled),
 .dailySign svg {
   color: #ffd2af;
 }
-.welcome {
-  gap: 12px;
-}
-.welcome:has(.dailySign) {
-  height: auto;
-  min-height: calc(100dvh - var(--bar) - var(--safeTop));
-}
-@media (max-height: 720px) {
-  .welcome:has(.dailySign) {
-    padding-top: clamp(10px, calc(20svh - var(--bar) - var(--safeTop)), 80px);
-  }
-  .dailySign {
-    padding: 9px 22px;
-    min-height: 43px;
-  }
-}
 @media (max-width: 740px) {
   nav {
     isolation: isolate;
@@ -175,7 +159,7 @@ button:active:not(:disabled),
 }
 @keyframes backdropIn {
   from {
-    opacity: 0.55;
+    opacity: 0;
   }
 }
 nav button[aria-current] svg {
@@ -655,10 +639,6 @@ form .spellInput {
 [dir="auto"]:is(:lang(ar), :lang(he), :lang(fa), :lang(hi), :lang(th), :lang(ur)) {
   letter-spacing: normal;
   line-height: 1.55;
-}
-.greeting h1:lang(ko),
-.greeting h1:lang(ja) {
-  font-size: min(12vw, 52px);
 }
 @media (hover: none) {
   dialog .dialogHead button:focus-visible {

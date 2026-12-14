@@ -1,0 +1,371 @@
+@font-face {
+  font-family: "ZCOOL KuaiLe";
+  src: url(/fonts/story.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+/* Warm book cloth and paper. Keep the image and controls in separate rows. */
+:root {
+  --surface: #f7eddc;
+  --ink: #35261f;
+  --sub: #766556;
+  --back: #f8f4ee;
+  --paper: #fffdfa;
+  --teal: #50372a;
+  --active: #fffcf5;
+  --track: #efe8de;
+  --line: #63340919;
+  --tint: #ffebda;
+  --accent: #af4821;
+  --mint: #f2e6d9;
+  --stat-review: #859e91;
+  --glass: #fff9ed9c;
+  --binding: #75412b;
+  --stars: #ba7438;
+}
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: url(/story/walnut.webp) center/cover;
+  mix-blend-mode: luminosity;
+  filter: brightness(1.95) contrast(1.6);
+  opacity: 0.16;
+  -webkit-mask-image: linear-gradient(transparent, black 16%);
+  mask-image: linear-gradient(transparent, black 16%);
+}
+.innerPage .wallpaper {
+  display: none;
+}
+.immersive .wallpaper {
+  opacity: 0.085;
+}
+.landing,
+.immersive {
+  overflow-x: clip;
+}
+.welcome {
+  padding-block: clamp(10px, 3.8svh, 40px) calc(106px + var(--safeBottom));
+  height: calc(100dvh - var(--bar) - var(--safeTop));
+  min-height: 445px;
+  gap: clamp(8px, 1.55svh, 17px);
+}
+.welcome .greeting {
+  flex: none;
+}
+.greeting h1 {
+  margin: 13px 0 12px;
+  font:
+    400 min(43px, calc(85vw / var(--letters)))/1.24 "ZCOOL KuaiLe",
+    "Kaiti SC",
+    serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  animation: rise 0.35s var(--ease);
+}
+.dateLine {
+  font-size: 13px;
+  color: var(--sub);
+  gap: 8px;
+  letter-spacing: 0.07em;
+}
+.dateLine::before,
+.dateLine::after {
+  content: "";
+  height: 1px;
+  width: 23px;
+  background: var(--stars);
+  opacity: 0.64;
+  margin: 0 3px;
+}
+.bookPicker,
+.dateCheck,
+.landing nav,
+.landing .entryPoints > button {
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: 0 2px 6px #63371408;
+}
+.bookPicker {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  min-height: 35px;
+  padding: 5px 13px;
+}
+.dateCheck {
+  background: var(--glass);
+}
+.storyArt {
+  flex: 1;
+  align-self: stretch;
+  min-height: 75px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: auto;
+  pointer-events: none;
+}
+.storyPage {
+  animation: appear 0.32s var(--ease);
+  position: absolute;
+  height: calc(100% - 6px);
+  max-height: min(65vw, 330px);
+  aspect-ratio: 1;
+  width: auto;
+}
+/* Blend the entire print at its native aspect with the grain of the page. */
+.storyPrint {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--scale, 116%) * 1.09);
+  aspect-ratio: var(--ratio, 1440 / 1924);
+  background: var(--scene) center / contain no-repeat;
+  /* Suppress the WebKit subpixel seam in the empty paper margin. */
+  clip-path: inset(2px);
+  filter: brightness(var(--exposure, 1.18));
+}
+.storyPage {
+  mix-blend-mode: multiply;
+}
+[data-scene="378"] {
+  --exposure: 1.32;
+}
+[data-scene="381"],
+[data-scene="380"] {
+  --exposure: 1.23;
+}
+[data-scene="382"],
+[data-scene="372"],
+[data-scene="370"] {
+  --ratio: 1;
+}
+[data-scene="382"],
+[data-art="382"] {
+  --scale: 122%;
+}
+[data-scene="383"],
+[data-art="383"] {
+  --scale: 117%;
+}
+[data-scene="378"],
+[data-art="378"] {
+  --scale: 144%;
+}
+[data-scene="375"],
+[data-art="375"],
+[data-scene="374"],
+[data-art="374"] {
+  --scale: 98%;
+}
+[data-scene="380"],
+[data-art="380"],
+[data-scene="381"],
+[data-art="381"] {
+  --scale: 103%;
+}
+[data-scene="379"],
+[data-art="379"] {
+  --scale: 109%;
+}
+[data-scene="377"],
+[data-art="377"] {
+  --scale: 126%;
+}
+.storyArt i {
+  display: block;
+  position: absolute;
+  left: 9%;
+  top: 30%;
+  width: 14px;
+  aspect-ratio: 1.15;
+  background: var(--stars);
+  transform: rotate(-12deg);
+  clip-path: polygon(48% 0, 62% 35%, 100% 49%, 63% 62%, 51% 100%, 38% 63%, 0 48%, 39% 37%);
+}
+.storyArt i:nth-of-type(2) {
+  left: 13%;
+  top: 22%;
+  width: 6px;
+  transform: rotate(11deg);
+}
+.storyArt i:nth-of-type(3) {
+  left: 86%;
+  top: 66%;
+  width: 12px;
+  transform: rotate(13deg);
+}
+.storyArt i:nth-of-type(4) {
+  left: 90%;
+  top: 61%;
+  width: 6px;
+}
+.dailySign {
+  color: #fffaf0;
+  background: var(--binding);
+  box-shadow: 0 4px 11px #5727081c;
+  min-height: 44px;
+  padding: 10px 24px;
+}
+.landing .entryPoints {
+  flex: none;
+  margin-top: 3px;
+}
+.landing .entryPoints > button {
+  background: #fffcf197;
+  border-radius: 20px;
+  box-shadow:
+    0 4px 8px #50261108,
+    inset 0 1px 0 #ffffff73;
+}
+.entryArrow {
+  color: var(--binding);
+  background: #e8d4b989;
+}
+.entryCount,
+.landing nav button,
+.lesson,
+.innerPage nav button,
+.lessonBar .iconBtn,
+.iconBtn,
+.stageCaption,
+.counter span,
+.phonetics,
+.phonetics button,
+.instruction,
+.lesson .hint,
+.recallGuide,
+.translation,
+.detailsSheet small,
+.topics span,
+.recap small,
+.spellOptions small,
+.endPrompt p,
+.recapNote {
+  color: var(--ink);
+}
+.entryCount b,
+.greeting h1 span {
+  color: var(--accent);
+}
+.landing nav,
+.innerPage nav {
+  background: #efe3d5dd;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 10px #512d1308;
+}
+.innerPage nav {
+  background: #f4ede5ed;
+}
+.scenes {
+  --scale: 112%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px 10px;
+}
+.scenes button {
+  font-size: 12px;
+  min-width: 0;
+}
+.scenes button span {
+  aspect-ratio: 1;
+  background-size: var(--scale, 112%) auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.scenes button[aria-pressed="true"] span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.scenes .lucide {
+  width: 20px;
+  height: 20px;
+  top: 4px;
+  right: 4px;
+  color: #fff;
+  background: var(--accent);
+}
+@media (max-height: 740px) {
+  .welcome {
+    padding-top: 10px;
+    gap: 7px;
+  }
+  .greeting h1 {
+    margin: 8px 0 6px;
+    font-size: min(36px, calc(85vw / var(--letters)));
+  }
+  .landing .entryPoints > button {
+    min-height: 91px;
+  }
+  .dailySign {
+    padding: 7px 21px;
+    min-height: 40px;
+  }
+}
+@media (min-width: 741px) {
+  .welcome {
+    padding-bottom: 5vh;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #30221d;
+    --ink: #faf0df;
+    --sub: #cfbead;
+    --back: #1e1a18;
+    --paper: #2c2521;
+    --teal: #f2d6c1;
+    --active: #594332;
+    --track: #40362f;
+    --line: #ffddbd24;
+    --tint: #402b21;
+    --accent: #ffb185;
+    --mint: #473329;
+    --stat-review: #a3bcab;
+    --glass: #ffecd40e;
+    --binding: #ffdbb0;
+    --stars: #edb879;
+  }
+  .wallpaper {
+    filter: none;
+    opacity: 0.46;
+  }
+  .immersive .wallpaper {
+    opacity: 0.22;
+  }
+  .storyPage {
+    mix-blend-mode: normal;
+    filter: none;
+  }
+  .storyPrint {
+    width: 94%;
+    aspect-ratio: 1;
+    clip-path: none;
+    background-image: var(--night);
+    filter: drop-shadow(0 3px 4px #16080042);
+  }
+  .dailySign {
+    color: #3a261c;
+  }
+  .dailySign svg {
+    color: #804629;
+  }
+  .landing .entryPoints > button {
+    background: #ffe5cb10;
+    box-shadow: inset 0 1px 0 #ffe5cb1a;
+  }
+  .entryArrow {
+    background: #ffe8d31a;
+  }
+  .landing nav,
+  .innerPage nav {
+    background: #382b23f2;
+  }
+  .scenes button span {
+    background-color: #392922;
+    background-size: 88% auto;
+  }
+}

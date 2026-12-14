@@ -1,4 +1,4 @@
-import { greeting as salutation } from "@/lib/language";
+import { greeting as salutation } from "@/lib/date";
 import { useState } from "react";
 import {
   CalendarCheck,
@@ -32,14 +32,13 @@ export function Home({
   now,
   launch,
   checkIn,
-  browse
-}: StudyProps & { checkIn?: () => void; browse: (id?: string) => void }) {
+  browse,
+  scene
+}: StudyProps & { scene: string; checkIn?: () => void; browse: (id?: string) => void }) {
   const [popup, show] = useState<"books" | "limit" | "due" | "noNew" | "noReview" | null>(null);
   const close = () => show(null);
   const { state, save } = app;
-  const hour = now.getHours();
-  const lang = words[0]?.language ?? "und";
-  const greeting = salutation(lang, hour);
+  const greeting = salutation(now);
   const active = words.filter((w) => !w.mastered).length;
   const firstTime = words.filter((w) => !w.firstLearnedAt).length;
   return (
@@ -50,15 +49,28 @@ export function Home({
           <i />
           {now.toLocaleDateString("zh-CN", { weekday: "long" })}
         </div>
-        <h1 lang={lang} dir="auto">
-          {greeting}
-          <span>.</span>
+        <h1 key={greeting} style={{ "--letters": greeting.length } as React.CSSProperties}>
+          {greeting.slice(0, -1)}
+          <span>{greeting.slice(-1)}</span>
         </h1>
-        <button className="bookPicker" onClick={() => show("books")} aria-label={"切换词书，当前" + book.name}>
+        <button
+          className="bookPicker"
+          onClick={() => show("books")}
+          aria-label={"切换词书，当前" + book.name}
+        >
           <BookOpen />
           <span>{book.name}</span>
           <ChevronDown />
         </button>
+      </div>
+      <div className="storyArt" aria-hidden="true">
+        <span key={scene} className="storyPage">
+          <span className="storyPrint" />
+        </span>
+        <i />
+        <i />
+        <i />
+        <i />
       </div>
       {checkIn && (
         <button className="dailySign" onClick={checkIn}>
@@ -184,7 +196,9 @@ export function Home({
                 )}
                 {active > 0 && (
                   <>
-                    <p className="muted">也可以从本书随机抽取最多 10 个未掌握词，自由练习不会改变复习计划。</p>
+                    <p className="muted">
+                      也可以从本书随机抽取最多 10 个未掌握词，自由练习不会改变复习计划。
+                    </p>
                     <button className="primary" onClick={() => launch("practice")}>
                       自由练习
                     </button>

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { greeting } from "../src/lib/date";
 import { initialState } from "../src/lib/backup";
 import { dailyPlan, dueTime, review } from "../src/lib/review";
 import {
@@ -74,16 +75,30 @@ test("spelling accepts equivalent accents and apostrophes but requires the right
   assert.equal(matchesSpelling("collaborar", "col·laborar"), false);
 });
 
-test("wallpapers repeat weekly and suspended rounds use the local day, book and mode", () => {
+test("wallpapers rotate through all illustrations and suspended rounds use the local day, book and mode", () => {
   const day = (offset: number) => new Date(2026, 11, 14 + offset, 0, 1);
   assert.deepEqual(
-    Array.from({ length: 7 }, (_, i) => dailyScene(day(i))),
+    Array.from({ length: 11 }, (_, i) => dailyScene(day(i))),
     scenes.map(([id]) => id)
   );
-  assert.equal(new Set(scenes.map(([id]) => id)).size, 7);
-  assert.equal(dailyScene(day(0)), dailyScene(day(7)));
+  assert.equal(new Set(scenes.map(([id]) => id)).size, 11);
+  assert.equal(dailyScene(day(0)), dailyScene(day(11)));
   const key = roundKey("first", "learn", day(0));
   assert.notEqual(key, roundKey("first", "learn", day(1)));
   assert.notEqual(key, roundKey("second", "learn", day(0)));
   assert.notEqual(key, roundKey("first", "review", day(0)));
+});
+
+test("the home greeting follows local time and changes across days", () => {
+  const local = (hour: number, day = 14) => new Date(2026, 11, day, hour);
+  const hours = [0, 5, 9, 12, 14, 18, 22];
+  for (const [i, hour] of hours.entries()) {
+    const message = greeting(local(hour));
+    assert.match(message, /[一-龥]/u);
+    assert.equal(message, greeting(local((hours[i + 1] ?? 24) - 1)));
+    assert.notEqual(message, greeting(local(hour, 15)));
+    if (i) assert.notEqual(message, greeting(local(hour - 1)));
+  }
+  assert.equal(dailyScene(local(0)), dailyScene(local(23)));
+  assert.notEqual(dailyScene(local(23)), dailyScene(local(0, 15)));
 });

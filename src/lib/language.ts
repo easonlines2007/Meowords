@@ -98,25 +98,3 @@ export function extraKeys(code: string) {
   };
   return keys[code.split("-")[0]] ?? "";
 }
-export function greeting(code: string, hour: number) {
-  const base = code.split("-")[0];
-  const words: Record<string, string> = {
-    ca: hour < 5 || hour >= 21 ? "Bona nit" : hour < 13 ? "Bon dia" : hour < 19 ? "Bona tarda" : "Bon vespre",
-    en: "Hello",
-    es: "Hola",
-    fr: "Bonjour",
-    de: "Hallo",
-    it: "Ciao",
-    pt: "Olá",
-    ja: "こんにちは",
-    ko: "안녕하세요",
-    ar: "مرحبًا",
-    ru: "Привет",
-    zh: "你好",
-    tr: "Merhaba",
-    he: "שלום",
-    nl: "Hallo",
-    th: "สวัสดี"
-  };
-  return words[base] ?? "Meowords";
-}

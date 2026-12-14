@@ -137,19 +137,3 @@ body {
 .immersive {
   background-color: var(--surface, var(--back));
 }
-.wallpaper {
-  position: absolute;
-}
-.immersive .wallpaper {
-  /* Blend into the exact canvas color at the top without a separate status strip. */
-  background-color: white;
-  opacity: 1;
-  -webkit-mask-image: linear-gradient(transparent 8%, black 25%);
-  mask-image: linear-gradient(transparent 8%, black 25%);
-}
-.immersive .wallpaper::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.5);
-}

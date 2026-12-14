@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "browser"],
   "orientation": "portrait",
-  "background_color": "#a4a1df",
-  "theme_color": "#a4a1df",
+  "background_color": "#f7eddc",
+  "theme_color": "#f7eddc",
   "icons": [
     {
       "src": "/icon-192.png",

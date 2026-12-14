@@ -16,17 +16,6 @@ import { Books } from "./Books";
 import { Stats } from "./Stats";
 import { Preferences } from "./Preferences";
 
-// Sampled from the top of each portrait crop for iOS system surfaces.
-const skyColors: Record<string, string> = {
-  rose: "#a4a1df",
-  tide: "#a9d7de",
-  ridge: "#9fc0f0",
-  glacier: "#9cb6db",
-  honey: "#e4d2c6",
-  meadow: "#bdd3bb",
-  cloud: "#9bafef"
-};
-
 const tabs = [
   { id: "learn", label: "学习", icon: GraduationCap },
   { id: "books", label: "词书", icon: BookOpen },
@@ -150,20 +139,7 @@ export function VocabApp() {
   const days = useMemo(() => streak(data?.state.reviewLog ?? [], now), [data?.state.reviewLog, date]);
   const today = toDateKey(now);
   const scene = preview?.day === today ? preview.name : dailyScene(now);
-  const sky = skyColors[scene];
-  // Match the composited wallpaper so iOS never sees a separate status strip.
-  const base = dark ? [16, 15, 26] : [255, 255, 255];
-  const opacity = dark ? (mode ? 0.15 : 0.43) : mode ? 0.5 : 1;
-  const blended =
-    "#" +
-    base
-      .map((channel, i) =>
-        Math.round(parseInt(sky.slice(1 + i * 2, 3 + i * 2), 16) * opacity + channel * (1 - opacity))
-          .toString(16)
-          .padStart(2, "0")
-      )
-      .join("");
-  const theme = view === "learn" ? blended : dark ? "#16151b" : "#f6f5f7";
+  const theme = dark ? (view === "learn" ? "#30221d" : "#1e1a18") : view === "learn" ? "#f7eddc" : "#f8f4ee";
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("--surface", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
@@ -225,9 +201,14 @@ export function VocabApp() {
     <div
       className={mode ? "immersive" : view === "learn" ? "landing" : "innerPage"}
       data-scene={scene}
-      style={{ "--scene": "url(/scenes/" + scene + ".webp)" } as React.CSSProperties}
+      style={
+        {
+          "--scene": "url(/story/" + scene + ".webp)",
+          "--night": "url(/story/" + scene + "-night.webp)"
+        } as React.CSSProperties
+      }
     >
-      <div className="wallpaper" key={scene} aria-hidden />
+      <div className="wallpaper" aria-hidden />
       {!mode && (
         <header className="top">
           <div className="shell bar">
@@ -273,7 +254,12 @@ export function VocabApp() {
           (mode ? (
             <Learn key={state.activeId + mode} {...study} mode={mode} />
           ) : (
-            <Home {...study} checkIn={signed ? undefined : checkIn} browse={(id) => go("books", id)} />
+            <Home
+              {...study}
+              scene={scene}
+              checkIn={signed ? undefined : checkIn}
+              browse={(id) => go("books", id)}
+            />
           ))}
         {view === "books" && <Books app={app} now={now} initialId={openBook} learn={() => go("learn")} />}
         {view === "stats" && <Stats app={app} now={now} />}
@@ -315,7 +301,7 @@ export function VocabApp() {
       {dialog === "scenes" && (
         <Dialog title="每日背景" close={() => open(null)}>
           <div className="stack">
-            <p className="muted">每天自动轮换。今天也可以自己选一张，明天恢复轮换。</p>
+            <p className="muted">每天一幅插画。手动选择只对今天生效。</p>
             <div className="scenes">
               {scenes.map(([name, label]) => (
                 <button
@@ -326,7 +312,10 @@ export function VocabApp() {
                     open(null);
                   }}
                 >
-                  <span style={{ backgroundImage: "url(/scenes/" + name + ".webp)" }} />
+                  <span
+                    data-art={name}
+                    style={{ backgroundImage: "url(/story/" + name + (dark ? "-night" : "") + ".webp)" }}
+                  />
                   {label}
                   {name === scene && <Check />}
                 </button>

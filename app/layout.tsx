@@ -8,6 +8,7 @@ import "./study.css";
 import "./mobile.css";
 import "./polish.css";
 import "./dark.css";
+import "./story.css";
 
 export const metadata: Metadata = {
   title: "Meowords · 多语言背单词",
@@ -36,7 +37,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#a4a1df"
+  themeColor: "#f7eddc"
 };
 
 export default function RootLayout({
@@ -46,6 +47,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
+      <head>
+        <link rel="preload" href="/fonts/story.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -2,15 +2,15 @@
   :root {
     color-scheme: dark;
     --ink: #f6f2f1;
-    --sub: #bcb6c5;
+    --sub: #c6bdb3;
     --teal: #f2d6c1;
     --deep: #fff4ea;
     --mint: #473329;
     --line: #ffffff18;
-    --paper: #222127;
-    --back: #16151b;
-    --active: #45424d;
-    --track: #33313b;
+    --paper: #2c2521;
+    --back: #1e1a18;
+    --active: #58483b;
+    --track: #40362f;
     --quiet: #b4adbd;
     --tint: #382a27;
     --accent: #ffb591;
@@ -23,15 +23,6 @@
   .catIcon {
     background-image: url(/cat-night.png);
   }
-  .landing .wallpaper::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(#100f1a91, #100f1a85 48%, #100f1aa6);
-  }
-  .immersive .wallpaper::after {
-    background: #100f1ad9;
-  }
   .innerPage .top {
     background: var(--back);
   }
@@ -43,11 +34,8 @@
     border-color: #ffffff20;
   }
   .innerPage nav {
-    background: #29272eea;
+    background: #312924ed;
     border-color: var(--line);
-  }
-  .landing .entryPoints > button {
-    background: linear-gradient(115deg, #171520b5, #211d28a3);
   }
   .dateLine,
   .bookPicker,
