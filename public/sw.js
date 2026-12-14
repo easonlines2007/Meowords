@@ -1,11 +1,8 @@
-const CACHE = "catalan-vocab-app-v13";
+const CACHE = "catalan-vocab-app-v14";
 const PUBLIC = [
   "/manifest.webmanifest",
   "/fonts/story.woff2",
-  ...[382, 383, 375, 379, 372, 380, 374, 378, 381, 370, 377].flatMap((name) => [
-    "/story/" + name + ".webp",
-    "/story/" + name + "-night.webp"
-  ]),
+  ...[382, 383, 375, 379, 372, 380, 374, 378, 381, 370, 377].map((name) => "/story/" + name + "-night.webp"),
   "/story/walnut.webp",
   "/catala.webp",
   "/wordlist.csv",

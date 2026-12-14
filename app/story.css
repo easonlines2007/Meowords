@@ -104,7 +104,6 @@
   position: relative;
   display: grid;
   place-items: center;
-  isolation: auto;
   pointer-events: none;
 }
 .storyPage {
@@ -115,66 +114,15 @@
   aspect-ratio: 1;
   width: auto;
 }
-/* Blend the entire print at its native aspect with the grain of the page. */
+/* Both themes use an alpha cutout, so the page texture shows through on iOS. */
 .storyPrint {
-  display: block;
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: calc(var(--scale, 116%) * 1.09);
-  aspect-ratio: var(--ratio, 1440 / 1924);
-  background: var(--scene) center / contain no-repeat;
-  /* Suppress the WebKit subpixel seam in the empty paper margin. */
-  clip-path: inset(2px);
-  filter: brightness(var(--exposure, 1.18));
-}
-.storyPage {
-  mix-blend-mode: multiply;
-}
-[data-scene="378"] {
-  --exposure: 1.32;
-}
-[data-scene="381"],
-[data-scene="380"] {
-  --exposure: 1.23;
-}
-[data-scene="382"],
-[data-scene="372"],
-[data-scene="370"] {
-  --ratio: 1;
-}
-[data-scene="382"],
-[data-art="382"] {
-  --scale: 122%;
-}
-[data-scene="383"],
-[data-art="383"] {
-  --scale: 117%;
-}
-[data-scene="378"],
-[data-art="378"] {
-  --scale: 144%;
-}
-[data-scene="375"],
-[data-art="375"],
-[data-scene="374"],
-[data-art="374"] {
-  --scale: 98%;
-}
-[data-scene="380"],
-[data-art="380"],
-[data-scene="381"],
-[data-art="381"] {
-  --scale: 103%;
-}
-[data-scene="379"],
-[data-art="379"] {
-  --scale: 109%;
-}
-[data-scene="377"],
-[data-art="377"] {
-  --scale: 126%;
+  width: 94%;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
 }
 .storyArt i {
   display: block;
@@ -262,7 +210,6 @@
   background: #f4ede5ed;
 }
 .scenes {
-  --scale: 112%;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px 10px;
 }
@@ -272,7 +219,8 @@
 }
 .scenes button span {
   aspect-ratio: 1;
-  background-size: var(--scale, 112%) auto;
+  background-color: var(--surface);
+  background-size: 88% auto;
   border: 1px solid var(--line);
   border-radius: 16px;
 }
@@ -336,15 +284,7 @@
   .immersive .wallpaper {
     opacity: 0.22;
   }
-  .storyPage {
-    mix-blend-mode: normal;
-    filter: none;
-  }
   .storyPrint {
-    width: 94%;
-    aspect-ratio: 1;
-    clip-path: none;
-    background-image: var(--night);
     filter: drop-shadow(0 3px 4px #16080042);
   }
   .dailySign {
@@ -366,6 +306,5 @@
   }
   .scenes button span {
     background-color: #392922;
-    background-size: 88% auto;
   }
 }

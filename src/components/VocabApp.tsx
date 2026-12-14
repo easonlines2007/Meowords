@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChartColumn, GraduationCap, Settings, Images, CalendarCheck, Check } from "lucide-react";
 import { flushSync } from "react-dom";
-import { dailyScene, scenes, type Mode } from "@/lib/session";
+import { dailyScene, scenes, storyAsset, type Mode } from "@/lib/session";
 import { toDateKey, addDaysToDateKey } from "@/lib/date";
 import { Home } from "./Home";
 import { type ViewKey, type VocabState } from "@/types/vocab";
@@ -198,16 +198,7 @@ export function VocabApp() {
   const study = { app, book, words, plan, now, launch };
 
   return (
-    <div
-      className={mode ? "immersive" : view === "learn" ? "landing" : "innerPage"}
-      data-scene={scene}
-      style={
-        {
-          "--scene": "url(/story/" + scene + ".webp)",
-          "--night": "url(/story/" + scene + "-night.webp)"
-        } as React.CSSProperties
-      }
-    >
+    <div className={mode ? "immersive" : view === "learn" ? "landing" : "innerPage"}>
       <div className="wallpaper" aria-hidden />
       {!mode && (
         <header className="top">
@@ -312,10 +303,7 @@ export function VocabApp() {
                     open(null);
                   }}
                 >
-                  <span
-                    data-art={name}
-                    style={{ backgroundImage: "url(/story/" + name + (dark ? "-night" : "") + ".webp)" }}
-                  />
+                  <span style={{ backgroundImage: `url("${storyAsset(name)}")` }} />
                   {label}
                   {name === scene && <Check />}
                 </button>

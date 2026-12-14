@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { greeting } from "../src/lib/date";
 import { initialState } from "../src/lib/backup";
@@ -11,7 +12,8 @@ import {
   dailyScene,
   matchesSpelling,
   roundKey,
-  scenes
+  scenes,
+  storyAsset
 } from "../src/lib/session";
 
 const { words } = initialState();
@@ -87,6 +89,15 @@ test("wallpapers rotate through all illustrations and suspended rounds use the l
   assert.notEqual(key, roundKey("first", "learn", day(1)));
   assert.notEqual(key, roundKey("second", "learn", day(0)));
   assert.notEqual(key, roundKey("first", "review", day(0)));
+});
+
+test("every daily illustration carries its own transparency without browser blending", () => {
+  for (const [id, label] of scenes) {
+    const file = readFileSync("public" + storyAsset(id));
+    // The alpha feature flag in the extended WebP header excludes the opaque paper originals.
+    assert.equal(file.toString("ascii", 8, 16), "WEBPVP8X", label);
+    assert.ok(file[20] & 0x10, label + " needs an alpha channel");
+  }
 });
 
 test("the home greeting follows local time and changes across days", () => {

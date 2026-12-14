@@ -125,6 +125,11 @@ export const scenes = [
   ["377", "小狗特调"]
 ] as const;
 
+// The original night files have transparent backgrounds. Keep their cached URLs in both themes.
+export function storyAsset(id: string) {
+  return `/story/${id}-night.webp`;
+}
+
 export function dailyScene(now: Date) {
   // Compute an ordinal from local calendar fields, independent of DST.
   const day =

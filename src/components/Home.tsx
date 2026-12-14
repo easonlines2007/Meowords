@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Cover, Dialog, LimitDialog, type Actions } from "./shared";
 import type { Plan } from "@/lib/review";
-import type { Mode } from "@/lib/session";
+import { storyAsset, type Mode } from "@/lib/session";
 import type { Book, VocabWord } from "@/types/vocab";
 
 export interface StudyProps {
@@ -65,7 +65,7 @@ export function Home({
       </div>
       <div className="storyArt" aria-hidden="true">
         <span key={scene} className="storyPage">
-          <span className="storyPrint" />
+          <span className="storyPrint" style={{ backgroundImage: `url("${storyAsset(scene)}")` }} />
         </span>
         <i />
         <i />
