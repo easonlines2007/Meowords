@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChartColumn, GraduationCap, Settings, Images, CalendarCheck, Check } from "lucide-react";
+import { Settings, Images, CalendarCheck, Check } from "lucide-react";
 import { flushSync } from "react-dom";
 import { dailyScene, scenes, storyAsset, type Mode } from "@/lib/session";
 import { toDateKey, addDaysToDateKey } from "@/lib/date";
 import { Home } from "./Home";
+import { TabBar } from "./TabBar";
+import { Launch } from "./Launch";
 import { type ViewKey, type VocabState } from "@/types/vocab";
 import { Conflict, LEGACY_KEY, loadLibrary, openLibrary, persist } from "@/lib/storage";
 import { getVoices, stopSpeech } from "@/lib/speech";
@@ -15,12 +17,6 @@ import { Learn } from "./Learn";
 import { Books } from "./Books";
 import { Stats } from "./Stats";
 import { Preferences } from "./Preferences";
-
-const tabs = [
-  { id: "learn", label: "学习", icon: GraduationCap },
-  { id: "books", label: "词书", icon: BookOpen },
-  { id: "stats", label: "统计", icon: ChartColumn }
-] as const;
 
 export function VocabApp() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadLibrary>>>();
@@ -126,13 +122,12 @@ export function VocabApp() {
   }
   function go(next: ViewKey, bookId?: string) {
     stopSpeech();
-    transition(() => {
-      setMessage("");
-      setMode(null);
-      setView(next);
-      setOpenBook(bookId);
-      window.scrollTo(0, 0);
-    });
+    // Only the keyed page animates on tab changes. Keep the tab bar live for rapid taps.
+    setMessage("");
+    setMode(null);
+    setView(next);
+    setOpenBook(bookId);
+    window.scrollTo(0, 0);
   }
 
   const date = now.toDateString();
@@ -173,8 +168,8 @@ export function VocabApp() {
     );
   if (!data)
     return (
-      <div className="loading" role="status">
-        正在打开词书…
+      <div className="landing">
+        <Launch ready={false} />
       </div>
     );
   const state = data.state;
@@ -199,6 +194,7 @@ export function VocabApp() {
 
   return (
     <div className={mode ? "immersive" : view === "learn" ? "landing" : "innerPage"}>
+      <Launch ready />
       <div className="wallpaper" aria-hidden />
       {!mode && (
         <header className="top">
@@ -207,14 +203,7 @@ export function VocabApp() {
               <span className="logo" />
               Meowords
             </button>
-            <nav aria-label="主导航" data-tab={view}>
-              {tabs.map(({ id, label, icon: Icon }) => (
-                <button key={id} onClick={() => go(id)} aria-current={view === id ? "page" : undefined}>
-                  <Icon />
-                  {label}
-                </button>
-              ))}
-            </nav>
+            <TabBar view={view} select={go} />
             <div className="utilities">
               {signed && (
                 <button className="dateCheck" onClick={() => open("calendar")}>

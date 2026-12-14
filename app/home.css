@@ -318,7 +318,8 @@ nav .lucide {
   }
   nav {
     position: fixed;
-    inset: auto 0 calc(16px + var(--safeBottom));
+    --tab-bottom: calc(10px + var(--safeBottom));
+    inset: auto 0 var(--tab-bottom);
     margin-inline: auto;
     z-index: 6;
     justify-content: space-around;

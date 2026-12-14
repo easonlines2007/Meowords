@@ -193,12 +193,6 @@ svg {
   color: #b04435;
   font-size: 14px;
 }
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 85svh;
-  color: var(--teal);
-}
 .shell {
   width: min(1104px, 90%);
   margin-inline: auto;

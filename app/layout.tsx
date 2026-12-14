@@ -9,6 +9,7 @@ import "./mobile.css";
 import "./polish.css";
 import "./dark.css";
 import "./story.css";
+import "./launch.css";
 
 export const metadata: Metadata = {
   title: "Meowords · 多语言背单词",
@@ -48,6 +49,8 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <head>
+        <link rel="preload" href="/icon-512.png" as="image" media="(prefers-color-scheme: light)" />
+        <link rel="preload" href="/cat-night.png" as="image" media="(prefers-color-scheme: dark)" />
         <link rel="preload" href="/fonts/story.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body>{children}</body>

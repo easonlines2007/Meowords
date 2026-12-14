@@ -67,9 +67,24 @@ button:active:not(:disabled),
 .dailySign svg {
   color: #ffd2af;
 }
+.tabFace {
+  display: contents;
+}
 @media (max-width: 740px) {
   nav {
     isolation: isolate;
+    transition:
+      transform 0.32s var(--ease),
+      opacity 0.2s,
+      background-color 0.22s;
+  }
+  nav[data-hidden]:not(:has(:focus-visible)) {
+    transform: translateY(calc(100% + var(--tab-bottom) + 10px));
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 0.24s ease-in,
+      opacity 0.18s ease-in;
   }
   nav::before {
     content: "";
@@ -79,17 +94,19 @@ button:active:not(:disabled),
     height: calc(100% - 10px);
     background: var(--active);
     border-radius: 32px;
+    translate: var(--tab-offset, 0%) 0;
     transition:
-      transform 0.36s var(--ease),
+      translate 0.34s cubic-bezier(0.23, 0.9, 0.26, 1.05),
+      transform 0.31s cubic-bezier(0.2, 1.55, 0.32, 1),
       opacity 0.2s;
     z-index: -1;
     box-shadow: 0 1px 5px #27183709;
   }
   nav[data-tab="books"]::before {
-    transform: translateX(100%);
+    --tab-offset: 100%;
   }
   nav[data-tab="stats"]::before {
-    transform: translateX(200%);
+    --tab-offset: 200%;
   }
   nav[data-tab="settings"]::before {
     opacity: 0;
@@ -99,6 +116,48 @@ button:active:not(:disabled),
   }
   nav button {
     min-width: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  nav button:active:not(:disabled) {
+    transform: none;
+  }
+  .tabFace {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: inherit;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    pointer-events: none;
+    transition:
+      background-color 0.18s,
+      box-shadow 0.18s;
+  }
+  nav button[data-press="down"] .tabFace {
+    background-color: var(--line);
+    box-shadow: inset 0 2px 4px #29120a29;
+    transition-duration: 75ms;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    nav:has(button[aria-current][data-press="down"])::before {
+      transform: translateY(2px) scale(0.9, 0.86);
+      transition-duration: 0.34s, 80ms, 0.2s;
+      transition-timing-function: var(--ease), ease-out, ease;
+    }
+    nav button[data-press="down"] .tabFace {
+      transform: translateY(2px) scale(0.9, 0.86);
+      transition:
+        transform 80ms ease-out,
+        background-color 75ms,
+        box-shadow 75ms;
+    }
+    nav button[data-press="release"] .tabFace {
+      animation: tabRelease 0.34s ease-out;
+    }
   }
   .utilities button[aria-current] {
     background: var(--track);
@@ -143,12 +202,22 @@ button:active:not(:disabled),
     transform: scaleY(0.04);
   }
 }
-@keyframes tabIn {
+@keyframes tabRelease {
   0% {
-    transform: translateY(1px) scale(0.94);
+    transform: translateY(2px) scale(0.9, 0.86);
+    background-color: var(--line);
+    box-shadow: inset 0 2px 4px #29120a29;
   }
-  55% {
-    transform: translateY(-2px) scale(1.1);
+  46% {
+    transform: translateY(-0.75px) scale(1.035);
+    background-color: transparent;
+    box-shadow: none;
+  }
+  74% {
+    transform: translateY(0.2px) scale(0.99);
+  }
+  100% {
+    transform: none;
   }
 }
 @keyframes turnPage {
@@ -161,9 +230,6 @@ button:active:not(:disabled),
   from {
     opacity: 0;
   }
-}
-nav button[aria-current] svg {
-  animation: tabIn 0.37s var(--ease);
 }
 .innerPage main.shell,
 .immersive .lessonBar,
