@@ -87,7 +87,11 @@ export function advance(round: Round, word: VocabWord, answer: ReviewRating, sec
 export function matchesSpelling(input: string, expected: string, lang?: string) {
   const normalize = (text: string) =>
     text.normalize("NFC").trim().toLocaleLowerCase(lang).replace(/[’‘]/g, "'").replace(/\s+/g, " ");
-  return normalize(input) === normalize(expected);
+  const typed = Array.from(normalize(input));
+  const target = Array.from(normalize(expected));
+  return typed.length === target.length && target.every((letter, i) =>
+    typed[i] === letter || typed[i] === letter.normalize("NFD").replace(/[\u0300\u0301\u0308]/g, "").normalize("NFC")
+  );
 }
 
 export function roundKey(bookId: string, mode: Mode, now: Date) {

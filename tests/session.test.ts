@@ -70,10 +70,15 @@ test("due, new and unscheduled practice are independent", () => {
   assert.equal(advance(round, overdue, "hard").pending.length, 0);
 });
 
-test("spelling accepts equivalent accents and apostrophes but requires the right diacritics", () => {
+test("spelling accepts equivalent accents and apostrophes and permits omitted vowel accents", () => {
   assert.equal(matchesSpelling(" ADÉU  ".normalize("NFD"), "adéu"), true);
   assert.equal(matchesSpelling("l’aigua", "l'aigua"), true);
-  assert.equal(matchesSpelling("adeu", "adéu"), false);
+  assert.equal(matchesSpelling("adeu", "adéu"), true);
+  assert.equal(matchesSpelling("catalA", "català", "ca"), true);
+  assert.equal(matchesSpelling("qüestio", "qüestió"), true);
+  assert.equal(matchesSpelling("questio", "qüestió"), true);
+  assert.equal(matchesSpelling("adèu", "adéu"), false);
+  assert.equal(matchesSpelling("placa", "plaça"), false);
   assert.equal(matchesSpelling("collaborar", "col·laborar"), false);
 });
 

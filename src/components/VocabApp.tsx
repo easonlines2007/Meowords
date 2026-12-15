@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareChime } from "@/lib/chime";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Settings, Images, CalendarCheck, Check } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -180,7 +181,12 @@ export function VocabApp() {
   const checkins = new Set([...(state.checkins || []), ...state.reviewLog.map((log) => log.date)]);
   const signed = checkins.has(today);
   async function checkIn() {
-    if (!signed && (await save({ ...state, checkins: [...(state.checkins || []), today] }))) open(null);
+    if (signed) return;
+    const play = prepareChime("checkin");
+    if (await save({ ...state, checkins: [...(state.checkins || []), today] })) {
+      open(null);
+      play?.();
+    }
   }
   const launch = (next: Mode | null) => {
     stopSpeech();

@@ -1,3 +1,4 @@
+import { prepareChime } from "@/lib/chime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -44,7 +45,7 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
   const [key] = useState(() => roundKey(book.id, mode, now));
   const [round, setRound] = useState(() => resume(key, mode, pool, words));
   const [previous, setPrevious] = useState<Undo>();
-  const [dialog, open] = useState<"more" | "edit" | "master" | null>(null);
+  const [dialog, open] = useState<"more" | "edit" | null>(null);
   const pending = round.pending[0];
   const word = words.find((w) => w.id === pending?.id);
   const total = round.pending.length + round.results.length;
@@ -91,6 +92,7 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
     if (!word || busy.current) return;
     const seconds = elapsed.current();
     const next = advance(round, word, answer, seconds);
+    const play = !next.pending.length ? prepareChime("round") : undefined;
     const final = next.results.length > round.results.length;
     const undo: Undo = { word, round };
     if (final && mode !== "practice") {
@@ -115,6 +117,7 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
     stopSpeech();
     close();
     setRound(next);
+    play?.();
   }
 
   async function undo() {
@@ -181,12 +184,12 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
           <span> / {total}</span>
         </div>
         <div className="grow" />
-        <button className="iconBtn" aria-label="撤销" disabled={!previous} onClick={undo}>
+        <Favorite {...{ word, app }} />
+        <button className="iconBtn" aria-label="撤销" title="撤销上一步" disabled={!previous} onClick={undo}>
           <Undo2 />
         </button>
-        <Favorite {...{ word, app }} />
         {mode !== "practice" && (
-          <button className="iconBtn familiar" aria-label="标为已掌握" onClick={() => open("master")}>
+          <button className="iconBtn familiar" aria-label="标为已掌握" onClick={() => accept("mastered")}>
             熟
           </button>
         )}
@@ -200,16 +203,6 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
         ))}
       </div>
       <Flash key={word.id + pending.phase} {...{ word, app, words, mode, accept }} prompt={pending} />
-      {dialog === "master" && (
-        <Dialog title={"已掌握「" + word.word + "」？"} close={close}>
-          <div className="stack">
-            <p className="muted">此词将退出后续复习，可在词书中恢复。</p>
-            <button className="primary" onClick={() => accept("mastered")}>
-              确认已掌握
-            </button>
-          </div>
-        </Dialog>
-      )}
       {dialog === "more" && (
         <Dialog title={modeNames[mode]} close={close}>
           <div className="stack">

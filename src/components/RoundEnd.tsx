@@ -213,7 +213,9 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
         />
         <div className="spellFeedback" aria-live="polite">
           {checked ? (
-            <b className={correct ? "green" : "red"}>{correct ? "拼写正确" : "正确拼法 · " + word.word}</b>
+            <b className={correct ? "green" : "red"}>
+              {correct ? "拼写正确" : "正确拼法"} · {word.word}
+            </b>
           ) : (
             hint && Array.from(word.word)[0] + " · ".repeat(Math.min(16, Array.from(word.word).length - 1))
           )}
