@@ -60,14 +60,17 @@
   width: 12px;
   animation-delay: 15ms;
 }
-.launch ~ .top .brand .logo {
+.launch:not([data-flying]) ~ .top .brand .logo,
+.launch[data-flying] .launchBadge {
   opacity: 0;
 }
 .launch[data-leaving] .launchPaper {
   animation: depart 380ms var(--wait) ease-in-out both;
 }
-.launch[data-leaving] .launchBadge {
-  animation: landCat 460ms var(--wait) cubic-bezier(0.55, 0, 0.17, 1) both;
+.launch[data-flying] ~ .top .brand .logo {
+  position: relative;
+  z-index: 21;
+  pointer-events: none;
 }
 .launch[data-leaving] .launchName span {
   display: block;
@@ -99,11 +102,6 @@
   to {
     transform: scale(0) rotate(35deg);
     opacity: 0;
-  }
-}
-@keyframes landCat {
-  to {
-    transform: translate3d(var(--fly-x), var(--fly-y), 0) scale(var(--fly-scale));
   }
 }
 @keyframes dismissName {

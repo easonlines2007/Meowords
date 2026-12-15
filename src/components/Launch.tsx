@@ -8,27 +8,46 @@ export function Launch({ ready }: { ready: boolean }) {
   const [done, finish] = useState(false);
 
   useLayoutEffect(() => {
-    if (!ready || !cover.current || !badge.current) return;
+    if (done || !ready || !cover.current || !badge.current) return;
     const target = document.querySelector(".brand .logo");
-    if (!target || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!target?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finish(true);
       return;
     }
     const node = cover.current;
-    const start = badge.current.getBoundingClientRect();
-    const end = target.getBoundingClientRect();
-    const intro = badge.current.firstElementChild?.getAnimations?.()[0];
+    const badgeNode = badge.current;
+    const intro = badgeNode.firstElementChild?.getAnimations?.()[0];
     const wait = Math.max(0, 490 - Number(intro?.currentTime ?? 0));
-    node.style.setProperty("--fly-x", end.x - start.x + (end.width - start.width) / 2 + "px");
-    node.style.setProperty("--fly-y", end.y - start.y + (end.height - start.height) / 2 + "px");
-    node.style.setProperty("--fly-scale", String(end.width / start.width));
     node.style.setProperty("--wait", wait + "ms");
     node.dataset.leaving = "true";
 
-    // Also retire the cover if the system interrupts the animation.
-    const timer = window.setTimeout(() => finish(true), wait + 530);
-    return () => window.clearTimeout(timer);
-  }, [ready]);
+    // Measure after the intro. Animate the header logo back to its own layout
+    // position so a viewport change cannot leave a stale landing offset.
+    let flight: Animation | undefined;
+    const timer = window.setTimeout(() => {
+      const start = badgeNode.getBoundingClientRect();
+      const end = target.getBoundingClientRect();
+      if (!end.width || !end.height) return finish(true);
+      const x = start.left - end.left + (start.width - end.width) / 2;
+      const y = start.top - end.top + (start.height - end.height) / 2;
+      node.dataset.flying = "true";
+      flight = target.animate(
+        [
+          { transform: `translate3d(${x}px, ${y}px, 0) scale(${start.width / end.width})` },
+          { transform: "translate3d(0, 0, 0) scale(1)" }
+        ],
+        { duration: 460, easing: "cubic-bezier(0.55, 0, 0.17, 1)" }
+      );
+      flight.onfinish = flight.oncancel = () => finish(true);
+    }, wait);
+    return () => {
+      window.clearTimeout(timer);
+      if (flight) {
+        flight.onfinish = flight.oncancel = null;
+        flight.cancel();
+      }
+    };
+  }, [ready, done]);
 
   if (done) return null;
   return (
@@ -43,13 +62,7 @@ export function Launch({ ready }: { ready: boolean }) {
         <div className="wallpaper" />
       </div>
       <div className="launchBrand">
-        <div
-          ref={badge}
-          className="launchBadge"
-          onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget) finish(true);
-          }}
-        >
+        <div ref={badge} className="launchBadge">
           <span className="catIcon" />
         </div>
         <span className="launchName">
