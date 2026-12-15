@@ -1,4 +1,4 @@
-const CACHE = "catalan-vocab-app-v18";
+const CACHE = "catalan-vocab-app-v19";
 const PUBLIC = [
   "/manifest.webmanifest",
   "/fonts/story.woff2",
@@ -63,6 +63,9 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE);
       const key = navigation ? "/" : request;
       const cached = await cache.match(key);
+      // Each install caches the shell and its matching chunks together.
+      // Let the browser update the worker without blocking the first paint.
+      if (navigation && !url.search && cached) return cached;
       // The drawings and the local greeting font are refreshed together on install.
       if (cached && (chunk || url.pathname.startsWith("/story/") || url.pathname === "/fonts/story.woff2"))
         return cached;

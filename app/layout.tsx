@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { startupImages, themes } from "./startup";
 import "@fontsource-variable/newsreader/standard.css";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
+    startupImage: startupImages,
     statusBarStyle: "black-translucent",
     title: "Meowords"
   },
@@ -38,7 +40,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#f7eddc"
+  themeColor: themes.map(({ scheme, color }) => ({ media: `(prefers-color-scheme: ${scheme})`, color }))
 };
 
 export default function RootLayout({
@@ -49,6 +51,9 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <head>
+        <style>{themes.map(({ scheme, color }) =>
+          `@media (prefers-color-scheme: ${scheme}){html,body{background-color:${color}}}`
+        ).join("")}</style>
         <link rel="preload" href="/icon-512.png" as="image" media="(prefers-color-scheme: light)" />
         <link rel="preload" href="/cat-night.png" as="image" media="(prefers-color-scheme: dark)" />
         <link rel="preload" href="/fonts/story.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
