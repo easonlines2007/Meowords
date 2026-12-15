@@ -127,10 +127,23 @@ html,
 body {
   background-color: var(--surface, var(--back));
 }
-@media (display-mode: standalone) {
+/* On iOS a Home Screen launch can report 100dvh one status bar short.
+   Size the document itself from the full viewport before the first paint. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --app-height: 100vh;
+  }
   html,
   body {
+    height: var(--app-height);
     overscroll-behavior-y: none;
+  }
+  @media (max-width: 740px) {
+    /* Keep the home tabs on the same bottom edge as the artwork and cards.
+       Scrolling pages retain their fixed, auto-hiding navigation. */
+    .landing nav {
+      position: absolute;
+    }
   }
 }
 .landing,

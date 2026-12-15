@@ -2,6 +2,7 @@
 .launchPaper {
   position: fixed;
   inset: 0;
+  height: var(--app-height);
   isolation: isolate;
 }
 .launch {

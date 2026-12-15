@@ -1,15 +1,20 @@
 :root {
+  --app-height: 100vh;
   --safeTop: env(safe-area-inset-top, 0px);
   --safeBottom: env(safe-area-inset-bottom, 0px);
   --bar: 74px;
   --glass: rgba(255, 255, 255, 0.48);
 }
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
+}
 .landing,
 .immersive,
 .innerPage {
   isolation: isolate;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--app-height);
 }
 .landing,
 .immersive {
@@ -17,8 +22,7 @@
 }
 .immersive {
   overflow: hidden;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-height);
 }
 .top {
   padding-top: var(--safeTop);
@@ -114,7 +118,7 @@ nav .lucide {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  height: calc(100vh - var(--bar) - var(--safeTop));
+  height: calc(var(--app-height) - var(--bar) - var(--safeTop));
 }
 .greeting {
   display: flex;

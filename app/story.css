@@ -47,7 +47,6 @@
 }
 .welcome {
   padding-block: clamp(10px, 3.8svh, 40px) calc(106px + var(--safeBottom));
-  height: calc(100dvh - var(--bar) - var(--safeTop));
   min-height: 445px;
   gap: clamp(8px, 1.55svh, 17px);
 }
