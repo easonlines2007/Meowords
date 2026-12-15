@@ -23,7 +23,7 @@ export const groupSize = 10;
 
 export function candidates(mode: Mode, plan: Plan, words: VocabWord[]) {
   if (mode === "practice") return words.filter((w) => !w.mastered);
-  return plan.queue.filter((w) => (mode === "review" ? !!w.memory : !w.memory));
+  return mode === "learn" ? plan.learnable : plan.queue.slice(0, plan.due);
 }
 
 function shuffle<T>(values: T[]) {

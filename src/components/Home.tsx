@@ -35,12 +35,12 @@ export function Home({
   browse,
   scene
 }: StudyProps & { scene: string; checkIn?: () => void; browse: (id?: string) => void }) {
-  const [popup, show] = useState<"books" | "limit" | "due" | "noNew" | "noReview" | null>(null);
+  const [popup, show] = useState<"books" | "limit" | "noNew" | "noReview" | null>(null);
   const close = () => show(null);
   const { state, save } = app;
   const greeting = salutation(now);
   const active = words.filter((w) => !w.mastered).length;
-  const firstTime = words.filter((w) => !w.firstLearnedAt).length;
+  const firstTime = words.filter((w) => !w.mastered && !w.memory && !w.firstLearnedAt).length;
   return (
     <section className="welcome">
       <div className="greeting">
@@ -79,10 +79,10 @@ export function Home({
         </button>
       )}
       <div className="entryPoints">
-        <button onClick={() => (plan.fresh === 0 ? show("noNew") : plan.due ? show("due") : launch("learn"))}>
+        <button onClick={() => (plan.learnable.length ? launch("learn") : show("noNew"))}>
           <span className="entryName">Learn</span>
           <span className="entryCount">
-            学习新词<b>{plan.fresh}</b>
+            学习新词<b>{firstTime}</b>
           </span>
           <span className="entryArrow">
             <ArrowUpRight />
@@ -125,7 +125,7 @@ export function Home({
             <button className="spread" onClick={() => show("limit")}>
               <span className="row">
                 <SlidersHorizontal />
-                每日新词
+                每日新词目标
               </span>
               {book.limit} 词
             </button>
@@ -143,25 +143,14 @@ export function Home({
         </Dialog>
       )}
       {popup === "limit" && <LimitDialog {...{ book, app, close }} />}
-      {popup === "due" && (
-        <Dialog title={"还有 " + plan.due + " 个词待复习"} close={close}>
-          <div className="stack">
-            <p className="muted">建议先巩固到期词，再开始今天的新词。</p>
-            <button className="primary" onClick={() => launch("review")}>
-              先复习
-            </button>
-            <button className="secondary" onClick={() => launch("learn")}>
-              继续学新词
-            </button>
-          </div>
-        </Dialog>
-      )}
       {popup === "noNew" && (
         <Dialog title={words.length ? "今天没有更多新词" : "这本词书还没有单词"} close={close}>
           <div className="stack">
             <p className="muted">
               {firstTime
-                ? "当前每天最多学习 " + book.limit + " 个新词，未来计划的词会在对应日期开放。"
+                ? book.limit === 0
+                  ? "这本词书已设为只复习。"
+                  : "剩余新词会在各自的计划日开放。"
                 : "可以导入更多词表，或换一本书继续学习。"}
             </p>
             {plan.due > 0 && (
@@ -169,9 +158,9 @@ export function Home({
                 复习到期词
               </button>
             )}
-            {firstTime > 0 && (
+            {firstTime > 0 && book.limit === 0 && (
               <button className="secondary" onClick={() => show("limit")}>
-                调整每日新词上限
+                调整每日新词目标
               </button>
             )}
             <button className="secondary" onClick={() => browse()}>
@@ -204,7 +193,7 @@ export function Home({
                     </button>
                   </>
                 )}
-                {plan.fresh > 0 && (
+                {plan.learnable.length > 0 && (
                   <button className="secondary" onClick={() => launch("learn")}>
                     学习新词
                   </button>

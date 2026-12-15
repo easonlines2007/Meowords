@@ -210,7 +210,7 @@ function BookEditor({
           <input name="name" required defaultValue={book?.name} />
         </label>
         <label>
-          每日新词上限
+          每日新词目标
           <input
             type="number"
             min={0}

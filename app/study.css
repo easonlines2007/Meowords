@@ -387,30 +387,6 @@
 .responses button:active {
   background: #ffffff69;
 }
-.skipSpell {
-  min-height: 44px;
-  font-size: 14px;
-  color: #5d5060;
-}
-.endPrompt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: auto 0;
-  padding-bottom: 10vh;
-  gap: 12px;
-}
-.endPrompt > .lucide {
-  width: 70px;
-  height: 70px;
-  fill: #ffd37a;
-  color: #fff;
-  stroke-width: 1.35;
-}
-.endPrompt h1 {
-  font-size: 25px;
-}
-.endPrompt p,
 .recapNote {
   font-size: 14px;
   color: #645b6a;
@@ -418,18 +394,19 @@
 }
 .spellOptions {
   display: flex;
-  gap: 12px;
-  width: 100%;
-  margin-top: 32px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 .spellOptions button {
   flex: 1;
-  display: grid;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: #ffffff92;
   border-radius: 40px;
-  padding: 14px 8px;
-  font-size: 18px;
+  min-height: 44px;
+  font-size: 15px;
 }
 .spellOptions small {
   font-size: 13px;

@@ -233,7 +233,6 @@ button:active:not(:disabled),
 }
 .innerPage main.shell,
 .immersive .lessonBar,
-.endPrompt,
 .spellInput,
 .greeting,
 .dailySign {

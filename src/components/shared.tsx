@@ -79,7 +79,7 @@ export function Cover({ book }: { book: Book }) {
 
 export function LimitDialog({ app, book, close }: { app: Actions; book: Book; close: () => void }) {
   return (
-    <Dialog title="每日新词上限" close={close}>
+    <Dialog title="每日新词目标" close={close}>
       <form
         className="stack"
         onSubmit={async (e) => {
@@ -93,7 +93,7 @@ export function LimitDialog({ app, book, close }: { app: Actions; book: Book; cl
           {book.name}
           <input type="number" defaultValue={book.limit} name="limit" min={0} max={200} required />
         </label>
-        <p className="muted">每本词书独立设置，每天可学 0–200 个新词。设为 0 时只复习已学过的词。</p>
+        <p className="muted">每本词书独立设置。达标后可以继续学，目标不变。设为 0 时只复习。</p>
         <button className="primary">
           <Check />
           保存

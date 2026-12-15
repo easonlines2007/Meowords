@@ -18,6 +18,20 @@ import {
 
 const { words } = initialState();
 
+test("extra groups leave the daily goal, future dates and review-only mode intact", () => {
+  const now = new Date(2026, 5, 15);
+  const started = review(words[0], "mastered", now).updated;
+  const future = { ...words[1], planDate: "2026-06-16" };
+  const pool = [started, future, ...words.slice(2, 15)];
+  const plan = dailyPlan(pool, 1, now);
+  assert.equal(plan.fresh, 0);
+  assert.equal(plan.total, 1);
+  assert.deepEqual(candidates("learn", plan, pool), pool.slice(2));
+  assert.equal(begin("learn", plan.learnable, pool).pending.length, 10);
+  assert.deepEqual(dailyPlan(pool, 0, now).learnable, []);
+  assert.deepEqual(dailyPlan(pool, 2, now).learnable, [pool[2]]);
+});
+
 test("a group interleaves three stages and scores each word only once", () => {
   const withExamples = words.map((w) => ({ ...w, example: w.word + "!" }));
   let round = begin("learn", withExamples, withExamples);

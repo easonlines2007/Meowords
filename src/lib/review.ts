@@ -94,7 +94,9 @@ export function dailyPlan(words: VocabWord[], limit: number, now: Date) {
   const newWords = fresh.slice(0, Math.max(0, limit - started));
   const queue = due.concat(newWords);
   const total = queue.length + waiting + done;
-  return { queue, done, total, learned, waiting, next, due: due.length, fresh: newWords.length };
+  // Extra groups are opt-in. Keep them out of the daily goal and review queue.
+  const learnable = limit > 0 && started >= limit ? fresh : newWords;
+  return { learnable, queue, done, total, learned, waiting, next, due: due.length, fresh: newWords.length };
 }
 
 export type Plan = ReturnType<typeof dailyPlan>;

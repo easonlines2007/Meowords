@@ -1,8 +1,6 @@
 import { extraKeys } from "@/lib/language";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight,
-  BadgeCheck,
   Check,
   ChevronLeft,
   Eye,
@@ -28,7 +26,6 @@ interface Props {
 }
 
 export function RoundEnd({ app, round, mode, words, again, leave, more, undo }: Props) {
-  const [summary, setSummary] = useState(false);
   const [spelling, setSpelling] = useState<VocabWord[]>();
   const [visible, reveal] = useState(false);
   const [mistakes, setMistakes] = useState<string[]>([]);
@@ -42,10 +39,10 @@ export function RoundEnd({ app, round, mode, words, again, leave, more, undo }: 
       <Spelling
         app={app}
         words={spelling}
+        initialMisses={mistakes}
         done={(ids) => {
           setMistakes(ids);
           setSpelling(undefined);
-          setSummary(true);
         }}
       />
     );
@@ -55,87 +52,73 @@ export function RoundEnd({ app, round, mode, words, again, leave, more, undo }: 
         <button className="iconBtn" aria-label="退出本组" onClick={leave}>
           <ChevronLeft />
         </button>
-        {summary && <h2>本组小结</h2>}
+        <h2>本组小结</h2>
         <div className="grow" />
         {undo && (
           <button className="iconBtn" aria-label="撤销" onClick={undo}>
             <Undo2 />
           </button>
         )}
-        {summary ? (
-          <button className="iconBtn" aria-label="切换释义" onClick={() => reveal(!visible)}>
-            {visible ? <EyeOff /> : <Eye />}
+        <button className="iconBtn" aria-label="切换释义" onClick={() => reveal(!visible)}>
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
+      </div>
+      <div className="termScroll recap">
+        {list.map(({ word, rating }) => (
+          <button key={word.id} className="spread" onClick={() => app.play(word.word, word.language)}>
+            <span>
+              <b dir="auto" lang={word.language}>
+                {word.word}
+              </b>
+              {visible && <small>{word.zhMeaning}</small>}
+            </span>
+            <span>
+              {mistakes.includes(word.id)
+                ? "拼写待练"
+                : rating === "mastered"
+                  ? "已掌握"
+                  : rating === "again" || rating === "hard"
+                    ? "需巩固"
+                    : "已完成"}
+            </span>
           </button>
-        ) : (
-          <button className="skipSpell" onClick={() => setSummary(true)}>
-            跳过拼写
-            <ArrowRight />
+        ))}
+      </div>
+      <div className="spellOptions">
+        <button disabled={!list.length} onClick={() => setSpelling(list.map((r) => r.word))}>
+          拼全部<small>{list.length} 词</small>
+        </button>
+        <button disabled={!errors.length} onClick={() => setSpelling(errors.map((r) => r.word))}>
+          拼错词<small>{errors.length} 词</small>
+        </button>
+      </div>
+      <p className="recapNote">
+        {mode === "practice" ? "自由练习不改变排期" : "本组 " + list.length + " 词 · 还剩 " + more + " 词"}
+      </p>
+      <footer className="responses">
+        {more > 0 && (
+          <button className="yes" onClick={again}>
+            再来一组
           </button>
         )}
-      </div>
-      {!summary ? (
-        <div className="endPrompt">
-          <BadgeCheck />
-          <h1>本组单词辨识完成</h1>
-          <p>
-            共 {list.length} 词，{errors.length} 词需要巩固
-          </p>
-          <div className="spellOptions">
-            <button disabled={!list.length} onClick={() => setSpelling(list.map((r) => r.word))}>
-              拼全部<small>{list.length} 词</small>
-            </button>
-            <button disabled={!errors.length} onClick={() => setSpelling(errors.map((r) => r.word))}>
-              拼错词<small>{errors.length} 词</small>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="termScroll recap">
-            {list.map(({ word, rating }) => (
-              <button key={word.id} className="spread" onClick={() => app.play(word.word, word.language)}>
-                <span>
-                  <b dir="auto" lang={word.language}>
-                    {word.word}
-                  </b>
-                  {visible && <small>{word.zhMeaning}</small>}
-                </span>
-                <span>
-                  {mistakes.includes(word.id)
-                    ? "拼写待练"
-                    : rating === "mastered"
-                      ? "已掌握"
-                      : rating === "again" || rating === "hard"
-                        ? "需巩固"
-                        : "已完成"}
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="recapNote">
-            {mode === "practice" ? "自由练习不改变排期" : "本组 " + list.length + " 词 · 还剩 " + more + " 词"}
-          </p>
-          <footer className="responses">
-            {more > 0 && (
-              <button className="yes" onClick={again}>
-                再来一组
-              </button>
-            )}
-            <button onClick={leave}>返回首页</button>
-          </footer>
-        </>
-      )}
+        <button onClick={leave}>返回首页</button>
+      </footer>
     </section>
   );
 }
 
-function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done: (misses: string[]) => void }) {
+function Spelling({ app, words, initialMisses, done }: {
+  app: Actions;
+  words: VocabWord[];
+  initialMisses: string[];
+  done: (misses: string[]) => void;
+}) {
   const [index, advance] = useState(0);
   const [text, type] = useState("");
   const [checked, check] = useState(false);
   const [hint, show] = useState(false);
   const [quit, confirmQuit] = useState(false);
-  const [misses, setMisses] = useState<string[]>([]);
+  const [misses, setMisses] = useState(initialMisses);
   const input = useRef<HTMLInputElement>(null);
   const word = words[index];
   const correct = matchesSpelling(text, word.word, word.language);
@@ -160,7 +143,8 @@ function Spelling({ app, words, done }: { app: Actions; words: VocabWord[]; done
     e.preventDefault();
     if (!checked) {
       check(true);
-      if (!correct || hint) setMisses([...misses, word.id]);
+      const others = misses.filter((id) => id !== word.id);
+      setMisses(correct && !hint ? others : [...others, word.id]);
       return;
     }
     if (index === words.length - 1) {
