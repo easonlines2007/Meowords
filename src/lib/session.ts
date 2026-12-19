@@ -36,10 +36,14 @@ function shuffle<T>(values: T[]) {
 
 export function alternatives(word: VocabWord, words: VocabWord[]) {
   const options = new Map([[word.zhMeaning, word]]);
-  const shuffled = shuffle(
-    words.filter((w) => w.language === word.language && w.word.toLowerCase() !== word.word.toLowerCase())
-  );
-  for (const w of shuffled) {
+  const target = word.word.toLowerCase();
+  // Draw without replacement using a sparse Fisher-Yates shuffle.
+  const swaps = new Map<number, number>();
+  for (let remaining = words.length; remaining > 0; remaining--) {
+    const index = Math.floor(Math.random() * remaining);
+    const w = words[swaps.get(index) ?? index];
+    swaps.set(index, swaps.get(remaining - 1) ?? remaining - 1);
+    if (w.language !== word.language || w.word.toLowerCase() === target) continue;
     if (!options.has(w.zhMeaning)) options.set(w.zhMeaning, w);
     if (options.size === 4) break;
   }

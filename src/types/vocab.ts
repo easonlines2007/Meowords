@@ -2,6 +2,8 @@ import type { Card } from "ts-fsrs";
 import type { SpeechSettings } from "@/lib/speech";
 
 export type LanguageCode = string;
+export const frequencies = ["low", "medium", "high"] as const;
+export type ReviewFrequency = (typeof frequencies)[number];
 export type Grade = "again" | "hard" | "good" | "easy";
 export type ReviewRating = Grade | "mastered";
 export type ViewKey = "learn" | "books" | "stats" | "settings";
@@ -55,6 +57,7 @@ export interface VocabState {
   activeId: string;
   words: VocabWord[];
   reviewLog: ReviewLogItem[];
+  reviewFrequency?: ReviewFrequency;
   speech: SpeechSettings;
   checkins?: string[];
 }

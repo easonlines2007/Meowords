@@ -1,6 +1,7 @@
 import { createEmptyCard, fsrs, Rating, State, type Card } from "ts-fsrs";
 import {
   createId,
+  type ReviewFrequency,
   type Grade,
   type Memory,
   type ReviewRating,
@@ -9,12 +10,18 @@ import {
 } from "@/types/vocab";
 import { addDaysToDateKey, toDateKey } from "./date";
 
-const scheduler = fsrs({
-  request_retention: 0.9,
+export const retention = { low: 88, medium: 90, high: 93 } as const;
+const schedulerFor = (level: ReviewFrequency) => fsrs({
+  request_retention: retention[level] / 100,
   enable_fuzz: false,
   learning_steps: ["2m"],
   relearning_steps: ["5m"]
 });
+const schedulers = {
+  low: schedulerFor("low"),
+  medium: schedulerFor("medium"),
+  high: schedulerFor("high")
+};
 const grades = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy } as const;
 export const gradeLabels = { again: "忘记", hard: "模糊", good: "记得", easy: "轻松" };
 export const choices = Object.keys(grades) as Grade[];
@@ -29,8 +36,8 @@ function getCard(word: VocabWord, now: Date): Card {
   return { ...m, due: new Date(m.due), last_review: m.last_review ? new Date(m.last_review) : undefined };
 }
 
-export function forecast(word: VocabWord, now: Date) {
-  const outcomes = scheduler.repeat(getCard(word, now), now);
+export function forecast(word: VocabWord, now: Date, frequency: ReviewFrequency = "medium") {
+  const outcomes = schedulers[frequency].repeat(getCard(word, now), now);
   return (grade: Grade) => {
     const card = outcomes[grades[grade]].card;
     const days = card.scheduled_days;
@@ -41,14 +48,14 @@ export function forecast(word: VocabWord, now: Date) {
   };
 }
 
-export function review(word: VocabWord, rating: ReviewRating, now: Date) {
+export function review(word: VocabWord, rating: ReviewRating, now: Date, frequency?: ReviewFrequency) {
   const date = toDateKey(now);
   const updated: VocabWord = {
     ...word,
     lastStudiedAt: date,
     firstLearnedAt: word.firstLearnedAt || date,
     mastered: rating === "mastered",
-    memory: rating === "mastered" ? word.memory : forecast(word, now)(rating).memory
+    memory: rating === "mastered" ? word.memory : forecast(word, now, frequency)(rating).memory
   };
   const entry: ReviewLogItem = { id: createId(), wordId: word.id, rating, date, createdAt: now.toISOString() };
   return { updated, entry };

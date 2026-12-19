@@ -1,3 +1,4 @@
+import { categories, fold, matchesWord } from "@/lib/wordSearch";
 import { languageName } from "@/lib/language";
 import { useMemo, useState } from "react";
 import {
@@ -233,12 +234,6 @@ function BookEditor({
   );
 }
 
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
 function WordList({
   app,
   words,
@@ -256,7 +251,6 @@ function WordList({
   const [fav, setFav] = useState(false);
   const [limit, setLimit] = useState(40);
   const [expanded, expand] = useState("");
-  const categories = (w: VocabWord) => [w.theme, w.studyDay, ...w.tags].filter(Boolean);
   const options = useMemo(() => [...new Set(words.flatMap(categories))], [words]);
   const q = fold(search.trim());
   const list = words.filter((w) => {
@@ -269,12 +263,7 @@ function WordList({
           : status && statusOf(w) !== status
     )
       return false;
-    return (
-      !q ||
-      fold(
-        [w.word, w.zhMeaning, w.esMeaning, w.enMeaning, w.notes, w.example, ...categories(w)].join(" ")
-      ).includes(q)
-    );
+    return matchesWord(w, q);
   });
 
   return (

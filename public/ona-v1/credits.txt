@@ -1,0 +1,9 @@
+Meowords · Catalan speech
+Synthesized locally with Piper, ca_ES-upc_ona-medium (22,050 Hz).
+Source: https://huggingface.co/rhasspy/piper-voices/tree/main/ca/ca_ES/upc_ona/medium
+Training corpus: UPC FestCat, Universitat Politècnica de Catalunya
+https://collectivat.cat/asr#upc-festcat-tts-corpora
+Dataset license: CC BY-SA 3.0 ES
+https://creativecommons.org/licenses/by-sa/3.0/es/
+Meowords synthesized, trimmed, level-adjusted and MP3-encoded these clips.
+The generated recordings are shared under CC BY-SA 3.0 ES. No endorsement implied.

@@ -57,7 +57,7 @@ test("migration writes only once, durable order, stale writes rejected, undo is 
   const { state, revision } = await loadLibrary(db, storage);
   assert.equal(revision, 1);
   const { updated, entry } = review(state.words[0], "good", new Date());
-  const after = { ...state, words: [updated, ...state.words.slice(1)], reviewLog: [...state.reviewLog, entry] };
+  const after = { ...state, reviewFrequency: "high" as const, words: [updated, ...state.words.slice(1)], reviewLog: [...state.reviewLog, entry] };
   await persist(db, state, after, revision);
   await assert.rejects(() => persist(db, state, initialState(), revision), Conflict);
   const reloaded = await loadLibrary(db, storage);

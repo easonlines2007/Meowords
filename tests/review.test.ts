@@ -74,3 +74,44 @@ test("a Spanish voice is never silently selected for Catalan", () => {
   assert.equal(selectVoice([spanish], "ca-ES", { ...defaultSpeechSettings, allowCatalanFallback: true }), spanish);
   assert.equal(selectVoice([spanish, montse], "ca-ES", defaultSpeechSettings), montse);
 });
+
+test("frequency changes long intervals while keeping short learning steps and the old default", () => {
+  const levels = ["low", "medium", "high"] as const;
+  const word = words[0];
+  for (const grade of choices) {
+    assert.deepEqual(forecast(word, now)(grade), forecast(word, now, "medium")(grade));
+  }
+  const learned = review(word, "good", now).updated;
+  const later = new Date(dueTime(learned));
+  for (const level of levels) {
+    assert.equal(dueTime(review(word, "again", now, level).updated), +now + 120000);
+    assert.equal(dueTime(review(learned, "again", later, level).updated), +later + 300000);
+    assert.deepEqual(review(learned, "good", later, level).updated.memory, forecast(learned, later, level)("good").memory);
+  }
+  const [low, medium, high] = levels.map((level) => dueTime(review(learned, "good", later, level).updated));
+  assert.ok(low > medium && medium > high && high > +later);
+});
+
+test("successful recalls progressively space out at every frequency", () => {
+  for (const level of ["low", "medium", "high"] as const) {
+    let word = words[0];
+    let time = now;
+    let previous = 0;
+    for (let i = 0; i < 4; i++) {
+      word = review(word, "good", time, level).updated;
+      const days = word.memory!.scheduled_days;
+      assert.ok(days > previous);
+      previous = days;
+      time = new Date(dueTime(word));
+    }
+  }
+});
+
+test("backups preserve review frequency and accept older settings", () => {
+  const state = initialState();
+  assert.deepEqual(readBackup(JSON.stringify(state)), state);
+  for (const reviewFrequency of ["low", "medium", "high"]) {
+    assert.equal(readBackup(JSON.stringify({ ...state, reviewFrequency })).reviewFrequency, reviewFrequency);
+  }
+  assert.throws(() => readBackup(JSON.stringify({ ...state, reviewFrequency: "invalid" })));
+});

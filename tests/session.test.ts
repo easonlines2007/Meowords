@@ -132,3 +132,21 @@ test("the home greeting follows local time and changes across days", () => {
   assert.equal(dailyScene(local(0)), dailyScene(local(23)));
   assert.notEqual(dailyScene(local(23)), dailyScene(local(0, 15)));
 });
+
+test("choice sampling exhausts sparse pools without mutating their order", () => {
+  const target = { ...words[0], word: "casa", zhMeaning: "房子" };
+  const other = { ...words[1], word: "gat", zhMeaning: "猫" };
+  const pool = [
+    target, other, { ...other, word: "gatet" },
+    { ...target, word: "CASA", zhMeaning: "家" },
+    { ...other, language: "ja", zhMeaning: "日语" }
+  ];
+  const original = [...pool];
+  for (let i = 0; i < 20; i++) {
+    const choices = alternatives(target, pool);
+    assert.equal(choices.length, 2);
+    assert.ok(choices.includes(target));
+    assert.ok(choices.some((w) => w.zhMeaning === "猫"));
+  }
+  assert.deepEqual(pool, original);
+});

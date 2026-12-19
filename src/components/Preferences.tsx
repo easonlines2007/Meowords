@@ -1,3 +1,4 @@
+import { downloadOna } from "@/lib/ona";
 import { useEffect, useState } from "react";
 import {
   Database,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   BookOpen,
   CalendarCheck,
+  Repeat2,
   Images,
   MoonStar,
   type LucideIcon
@@ -17,6 +19,16 @@ import { languageName } from "@/lib/language";
 import { initialState, readBackup } from "@/lib/backup";
 import { toDateKey } from "@/lib/date";
 import { download, Dialog, LimitDialog, type Actions } from "./shared";
+
+import { frequencies } from "@/types/vocab";
+import { retention } from "@/lib/review";
+
+const frequencyLabels = { low: "低", medium: "中", high: "高" };
+const frequencyHints = {
+  low: "适当拉长复习间隔，减轻每日负担。",
+  medium: "沿用默认间隔，兼顾记忆效果和复习量。",
+  high: "更早安排下一次复习，适合集中巩固。"
+};
 
 function Setting({
   icon: Icon,
@@ -50,11 +62,12 @@ export function Preferences({
   calendar: () => void;
 }) {
   const { state, save, notify } = app;
-  const { speech } = state;
+  const { speech, reviewFrequency = "medium" } = state;
+  const [progress, setProgress] = useState<number | null>(null);
   const [voices, setVoices] = useState(getVoices);
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
-  const [sheet, show] = useState<"limit" | "voice" | "backup" | null>(null);
+  const [sheet, show] = useState<"limit" | "frequency" | "voice" | "backup" | null>(null);
   const close = () => show(null);
   const book = state.books.find((b) => b.id === state.activeId)!;
   const bookWords = state.words.filter((w) => w.bookId === book.id);
@@ -119,6 +132,12 @@ export function Preferences({
               action={() => show("limit")}
             />
             <Setting
+              icon={Repeat2}
+              title="复习频率"
+              value={frequencyLabels[reviewFrequency]}
+              action={() => show("frequency")}
+            />
+            <Setting
               icon={Volume2}
               title="发音与语速"
               value={(speech.autoSpeak ? "自动" : "手动") + " · " + speech.rate + "×"}
@@ -151,11 +170,35 @@ export function Preferences({
         </div>
       </div>
       {sheet === "limit" && <LimitDialog app={app} book={book} close={close} />}
+      {sheet === "frequency" && (
+        <Dialog title="复习频率" close={close}>
+          <div className="stack">
+            <div className="segmented" role="group" aria-label="复习频率">
+              {frequencies.map((level) => (
+                <button
+                  type="button"
+                  key={level}
+                  aria-pressed={reviewFrequency === level}
+                  onClick={() => level !== reviewFrequency && save({ ...state, reviewFrequency: level })}
+                >
+                  {frequencyLabels[level]}
+                </button>
+              ))}
+            </div>
+            <p aria-live="polite">
+              目标记忆保持率 {retention[reviewFrequency]}%。{frequencyHints[reviewFrequency]}
+            </p>
+            <p className="muted">
+              适用于所有词书。下次评分时，系统会根据每个词的记忆情况调整间隔。已安排的复习日期不变。
+            </p>
+          </div>
+        </Dialog>
+      )}
       {sheet === "voice" && (
         <Dialog title="发音与语速" close={close}>
           <div className="stack">
             <label className="toggle">
-              出词和揭晓时朗读
+              出词时自动朗读
               <input
                 type="checkbox"
                 role="switch"
@@ -188,6 +231,35 @@ export function Preferences({
                 ))}
               </select>
             </label>
+            {lang === "ca-ES" && (
+              <>
+                <label className="toggle">
+                  优先使用 Ona 加泰语发音
+                  <input type="checkbox" role="switch" checked={speech.useOna !== false}
+                    onChange={(e) => configure({ useOna: e.target.checked })} />
+                </label>
+                {speech.useOna !== false && (
+                  <>
+                    <p className="muted">录音按需缓存。未收录的单词和例句使用系统声音。</p>
+                    <button className="secondary" disabled={progress !== null && progress < 100}
+                      onClick={async () => {
+                        setProgress(0);
+                        try {
+                          await downloadOna(setProgress);
+                        } catch {
+                          setProgress(null);
+                          app.notify("下载未完成，请检查网络和可用空间后重试");
+                        }
+                      }}>
+                      <Download />
+                      {progress === null ? "下载离线发音包 · 29 MB" :
+                        progress === 100 ? "已下载 · 重新检查" : "下载中 " + progress + "%"}
+                    </button>
+                    <small><a href="/ona-v1/credits.txt" target="_blank" rel="noreferrer">Piper · UPC Ona 语音来源与许可</a></small>
+                  </>
+                )}
+              </>
+            )}
             <label>
               系统声音
               <select
@@ -214,7 +286,7 @@ export function Preferences({
                 ))}
               </select>
             </label>
-            {!current && (
+            {!current && (lang !== "ca-ES" || speech.useOna === false) && (
               <p className="muted">未检测到匹配的声音。请在系统语音设置中下载{languageName(lang)}声音后重试。</p>
             )}
             {lang === "ca-ES" && (

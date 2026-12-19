@@ -1,3 +1,4 @@
+import { onaClip } from "./ona";
 import { languageName } from "./language";
 import type { LanguageCode } from "@/types/vocab";
 
@@ -5,6 +6,7 @@ export interface SpeechSettings {
   catalanVoiceURI: string;
   catalanVoiceName: string;
   catalanVoiceLang: string;
+  useOna?: boolean;
   rate: number;
   allowCatalanFallback: boolean;
   autoSpeak: boolean;
@@ -45,17 +47,58 @@ export function selectVoice(voices: SpeechSynthesisVoice[], lang: LanguageCode, 
   return exact.find((v) => v.localService) ?? exact[0] ?? valid.find((v) => v.localService) ?? valid[0];
 }
 
+let sequence = 0;
+let player: HTMLAudioElement | undefined;
+let source = "";
+
+export function usesOna(lang: string, settings: SpeechSettings) {
+  return /^ca(?:[-_]|$)/i.test(lang) && settings.useOna !== false;
+}
+
+function clearAudio() {
+  if (player) {
+    player.onended = null;
+    player.pause();
+    player.removeAttribute("src");
+  }
+  if (source) URL.revokeObjectURL(source);
+  source = "";
+}
+
 export function stopSpeech() {
+  sequence++;
+  clearAudio();
   window.speechSynthesis?.cancel();
 }
 
-export function speak(
+export async function speak(
   text: string,
   lang: LanguageCode,
   settings: SpeechSettings,
   notify: (message: string) => void,
   slow = false
 ) {
+  stopSpeech();
+  const ticket = sequence;
+  const rate = slow ? Math.min(0.8, settings.rate * 0.8) : settings.rate;
+  if (usesOna(lang, settings)) {
+    try {
+      const clip = await onaClip(text);
+      if (ticket !== sequence) return;
+      if (clip) {
+        player ??= new Audio();
+        player.src = source = URL.createObjectURL(clip);
+        player.preservesPitch = true;
+        player.playbackRate = rate;
+        player.onended = clearAudio;
+        await player.play();
+        return;
+      }
+    } catch {
+      if (ticket !== sequence) return;
+      clearAudio();
+    }
+  }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
     notify("此浏览器不支持系统朗读");
     return;
@@ -65,12 +108,11 @@ export function speak(
     notify("未找到" + languageName(lang) + "语音，请在系统中安装对应语音后重试");
     return;
   }
-  stopSpeech();
   if (!matches(voice, lang)) notify("当前使用西班牙语替代发音");
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = voice.lang;
   utterance.voice = voice;
-  utterance.rate = slow ? Math.min(0.7, settings.rate * 0.72) : settings.rate;
+  utterance.rate = rate;
   utterance.onerror = ({ error }) => {
     if (!["interrupted", "canceled"].includes(error)) notify("朗读失败，请检查系统语音或在设置中更换声音");
   };

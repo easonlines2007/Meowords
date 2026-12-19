@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { type ReviewRating, type VocabWord } from "@/types/vocab";
 import { review } from "@/lib/review";
-import { getVoices, selectVoice, stopSpeech } from "@/lib/speech";
+import { getVoices, selectVoice, stopSpeech, usesOna } from "@/lib/speech";
 import {
   advance,
   alternatives,
@@ -96,7 +96,7 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
     const final = next.results.length > round.results.length;
     const undo: Undo = { word, round };
     if (final && mode !== "practice") {
-      const { updated, entry } = review(word, next.results.at(-1)!.rating, new Date());
+      const { updated, entry } = review(word, next.results.at(-1)!.rating, new Date(), state.reviewFrequency);
       entry.seconds = (pending.seconds ?? 0) + seconds;
       entry.kind = mode;
       busy.current = true;
@@ -276,7 +276,8 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
     // Mobile browsers often populate getVoices asynchronously on the first visit.
     let played = false;
     const playOnce = () => {
-      if (played || document.hidden || !selectVoice(getVoices(), word.language, app.state.speech)) return;
+      if (played || document.hidden) return;
+      if (!usesOna(word.language, app.state.speech) && !selectVoice(getVoices(), word.language, app.state.speech)) return;
       played = true;
       app.play(word.word, word.language);
     };
@@ -286,7 +287,7 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
       window.speechSynthesis?.removeEventListener("voiceschanged", playOnce);
       stopSpeech();
     };
-  }, [word.id, word.word, word.language, app.state.speech.autoSpeak, answer]);
+  }, [word.id, word.word, word.language, app.state.speech.autoSpeak]);
 
   useEffect(() => {
     if (answer) term.current?.scrollTo(0, 0);

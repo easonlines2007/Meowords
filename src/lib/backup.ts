@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createEmptyCard, State } from "ts-fsrs";
 import { createSeedWords } from "@/data/seedWords";
 import {
+  frequencies,
   emptyFields,
   newWord,
   splitTags,
@@ -23,6 +24,7 @@ const speech = z.object({
   catalanVoiceURI: z.string(),
   catalanVoiceName: z.string(),
   catalanVoiceLang: z.string(),
+  useOna: z.boolean().optional(),
   rate: z.number().min(0.5).max(1.5),
   allowCatalanFallback: z.boolean(),
   voiceByLanguage: z.record(z.string(), z.string()).optional(),
@@ -45,6 +47,7 @@ const current = z.object({
   version: z.literal(2),
   books: z.array(z.object({ id, name: id, limit })).min(1),
   activeId: id,
+  reviewFrequency: z.enum(frequencies).optional(),
   checkins: z.array(day).optional(),
   speech,
   words: z.array(
