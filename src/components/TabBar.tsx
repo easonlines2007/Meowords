@@ -10,32 +10,49 @@ const tabs = [
 
 export function TabBar({ view, select }: { view: ViewKey; select: (view: ViewKey) => void }) {
   const [hidden, setHidden] = useState(false);
+  const hiddenRef = useRef(false);
+
+  const updateHidden = (next: boolean) => {
+    if (hiddenRef.current === next) return;
+    hiddenRef.current = next;
+    setHidden(next);
+  };
 
   useLayoutEffect(() => {
-    setHidden(false);
+    updateHidden(false);
     if (view === "learn") return;
     const mobile = matchMedia("(max-width: 740px)");
     let low = window.scrollY;
     let high = low;
+    let frame = 0;
 
-    // Track the last turn, not each frame. Ignore iOS rubber-banding and tiny reversals.
-    function scroll() {
+    // Track the last turn inside rAF to avoid scroll layout thrashing and iOS rubber-banding.
+    function measure() {
+      frame = 0;
       if (!mobile.matches || document.querySelector("dialog[open]")) return;
       const root = document.documentElement;
-      const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - root.clientHeight));
+      const maxScroll = Math.max(0, root.scrollHeight - root.clientHeight);
+      const y = Math.max(0, Math.min(window.scrollY, maxScroll));
       low = Math.min(low, y);
       high = Math.max(high, y);
-      if (y <= 8 || high - y >= 10) {
-        setHidden(false);
+      if (y <= 10 || high - y >= 12) {
+        updateHidden(false);
         high = low = y;
-      } else if (y - low >= 28) {
-        setHidden(true);
+      } else if (y - low >= 28 && maxScroll > 60) {
+        updateHidden(true);
         high = low = y;
       }
     }
 
-    window.addEventListener("scroll", scroll, { passive: true });
-    return () => window.removeEventListener("scroll", scroll);
+    function onScroll() {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [view]);
 
   return (
@@ -43,7 +60,7 @@ export function TabBar({ view, select }: { view: ViewKey; select: (view: ViewKey
       aria-label="主导航"
       data-tab={view}
       data-hidden={hidden || undefined}
-      onFocus={() => setHidden(false)}
+      onFocus={() => updateHidden(false)}
     >
       {tabs.map(({ id, label, icon: Icon }) => (
         <TabButton key={id} current={view === id} onSelect={() => select(id)}>

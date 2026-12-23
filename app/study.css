@@ -16,12 +16,12 @@
   height: 48px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: none;
-  margin-inline: -7px;
+  margin-inline: -8px;
 }
 .lessonBar .iconBtn {
-  width: 41px;
+  width: 44px;
   height: 44px;
   color: #443c49;
 }
@@ -56,13 +56,28 @@
   flex: none;
 }
 .lessonTrack i {
-  height: 3px;
+  position: relative;
+  height: 3.5px;
   flex: 1;
-  border-radius: 4px;
+  border-radius: 99px;
   background: #36283d17;
+  overflow: hidden;
 }
-.lessonTrack .complete {
+.lessonTrack i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: #2b947e;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 300ms var(--ease);
+}
+.lessonTrack .complete::after {
+  transform: scaleX(1);
+}
+.lessonTrack .current {
+  background: color-mix(in srgb, var(--accent, #b14a2a) 28%, #36283d17);
 }
 .termScroll {
   overflow: auto;
@@ -154,8 +169,8 @@
 .phonetics button {
   gap: 6px;
   background: #3520400e;
-  padding: 5px 11px;
-  height: 36px;
+  padding: 6px 13px;
+  min-height: 44px;
   border-radius: 22px;
   font:
     620 13px "DM Sans Variable",
@@ -169,11 +184,26 @@
 .phonetics button:last-child {
   padding: 0;
   background: none;
-  width: 38px;
+  width: 44px;
+  height: 44px;
 }
 .phonetics button:last-child .lucide {
   width: 21px;
   height: 21px;
+}
+.audioPulse {
+  animation: audioTap 320ms var(--ease);
+}
+@keyframes audioTap {
+  0% {
+    transform: scale(0.92);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 .instruction,
 .meaning,
@@ -231,7 +261,9 @@
 }
 .contextText .iconBtn {
   float: right;
-  margin: -6px -9px 0 4px;
+  width: 44px;
+  height: 44px;
+  margin: -8px -10px 0 4px;
 }
 .translation {
   font-size: 15px;
@@ -306,16 +338,44 @@
   opacity: 0.52;
 }
 .meanings .correct:disabled {
-  background: #c9f0e2ad;
+  background: #c9f0e2c9;
   color: #08654d;
   opacity: 1;
-  border-color: #94d7bf;
+  border-color: #84d0b6;
+  animation: choicePop 280ms var(--ease-spring);
 }
 .meanings .incorrect:disabled {
-  background: #ffd5caae;
+  background: #ffd5cac9;
   color: #993624;
   opacity: 1;
-  border-color: #e7ad9e;
+  border-color: #e7a594;
+  animation: choiceShake 300ms var(--ease);
+}
+@keyframes choicePop {
+  0% {
+    transform: scale(0.975);
+  }
+  55% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes choiceShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  78% {
+    transform: translateX(-2px);
+  }
 }
 .contextCue {
   margin-top: clamp(12px, 4svh, 36px);
@@ -352,40 +412,48 @@
 .responses {
   flex: none;
   display: flex;
-  gap: 6px;
-  padding: 14px 0 6px;
+  gap: 8px;
+  padding: 12px 0 4px;
   justify-content: space-around;
 }
 .responses button {
   flex: 1;
-  min-height: 68px;
-  font-size: 18px;
-  font-weight: 590;
+  min-height: 62px;
+  font-size: 17px;
+  font-weight: 600;
   position: relative;
-  padding: 0 0 7px;
-  border-radius: 14px;
+  padding: 0 8px 8px;
+  border-radius: 16px;
+  background: #ffffff78;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px #4a2a1408, inset 0 1px 0 #ffffff85;
   touch-action: manipulation;
 }
 .responses button::after {
   content: "";
   position: absolute;
-  bottom: 10px;
-  width: 21px;
-  height: 4px;
-  border-radius: 4px;
+  bottom: 9px;
+  width: 24px;
+  height: 3.5px;
+  border-radius: 99px;
   background: var(--signal, #584562);
+  transition: width 180ms var(--ease);
 }
 .yes {
   --signal: #129478;
 }
 .maybe {
-  --signal: #edaa26;
+  --signal: #e39e1f;
 }
 .no {
-  --signal: #eb5334;
+  --signal: #e25335;
 }
-.responses button:active {
-  background: #ffffff69;
+.responses button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--signal, var(--teal)) 14%, #ffffff98);
+  border-color: color-mix(in srgb, var(--signal, var(--teal)) 36%, transparent);
+}
+.responses button:active:not(:disabled)::after {
+  width: 34px;
 }
 .recapNote {
   font-size: 14px;
@@ -419,7 +487,9 @@
   justify-content: space-between;
   text-align: left;
   border-bottom: 1px solid var(--line);
-  padding: 14px 0;
+  padding: 13px 4px;
+  min-height: 54px;
+  border-radius: 10px;
 }
 .recap button span:first-child {
   min-width: 0;
@@ -427,9 +497,17 @@
   gap: 3px;
 }
 .recap button span:last-child {
-  font-size: 13px;
-  color: #366b64;
+  font-size: 12px;
+  font-weight: 580;
+  color: #216b5d;
+  background: #216b5d14;
+  padding: 4px 10px;
+  border-radius: 99px;
   white-space: nowrap;
+}
+.recap button span[data-tone="warn"] {
+  color: #b44722;
+  background: #b4472216;
 }
 .recap b {
   font: 520 21px/1.25 var(--serif);
@@ -484,16 +562,25 @@
 }
 .accentKeys {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   flex: none;
+  padding: 2px 0 4px;
 }
 .accentKeys button {
   width: 0;
   flex: 1;
-  min-height: 42px;
-  background: #ffffff87;
-  border-radius: 8px;
+  min-height: 44px;
+  min-width: 30px;
+  background: #ffffff9c;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px #2b180a12;
+  border-radius: 9px;
   font-size: 18px;
+  font-weight: 500;
+}
+.accentKeys button:active {
+  transform: translateY(-2px) scale(1.06);
+  background: var(--paper);
 }
 .spelling .responses {
   padding-block: 3px;
@@ -531,14 +618,15 @@
     padding-top: 4px;
   }
   .responses button {
-    min-height: 56px;
-    font-size: 17px;
+    min-height: 54px;
+    font-size: 16px;
   }
   .responses button::after {
     bottom: 7px;
   }
   .lessonBar .iconBtn {
-    width: 38px;
+    width: 42px;
+    height: 42px;
   }
 }
 

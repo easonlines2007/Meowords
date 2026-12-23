@@ -199,7 +199,10 @@ export function Learn({ app, book, now, plan, words, mode, launch }: Props) {
       </div>
       <div className="lessonTrack" aria-hidden>
         {Array.from({ length: total }, (_, i) => (
-          <i className={i < round.results.length ? "complete" : ""} key={i} />
+          <i
+            className={i < round.results.length ? "complete" : i === round.results.length ? "current" : ""}
+            key={i}
+          />
         ))}
       </div>
       <Flash key={word.id + pending.phase} {...{ word, app, words, mode, accept }} prompt={pending} />
@@ -247,6 +250,8 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
   const [answer, show] = useState<ReviewRating>();
   const [selected, select] = useState<string>();
   const [hint, hintAt] = useState(false);
+  const [audioPulse, setAudioPulse] = useState<"normal" | "slow" | null>(null);
+  const pulseTimer = useRef<number>(0);
   const options = useMemo(
     () => (phase === "choice" ? alternatives(word, words) : []),
     [phase, word.word, word.zhMeaning, word.language]
@@ -264,6 +269,66 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
           ? "例句回忆"
           : "独立回忆";
   const term = useRef<HTMLDivElement>(null);
+
+  function triggerSpeak(slow = false) {
+    app.play(word.word, word.language, slow);
+    setAudioPulse(slow ? "slow" : "normal");
+    window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => setAudioPulse(null), 320);
+  }
+
+  useEffect(() => () => window.clearTimeout(pulseTimer.current), []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (document.querySelector("dialog[open]")) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      const onButton = !!target?.closest("button");
+      const key = e.key.toLowerCase();
+      if (key === "r") {
+        e.preventDefault();
+        triggerSpeak(false);
+        return;
+      }
+      if (answer) {
+        if ((e.key === " " || e.key === "Enter") && !onButton) {
+          e.preventDefault();
+          accept(answer);
+        } else if ((key === "x" || e.key === "Backspace") && canCorrect) {
+          e.preventDefault();
+          accept("again");
+        }
+        return;
+      }
+      if (choosing) {
+        if (!selected && e.key >= "1" && e.key <= String(options.length)) {
+          e.preventDefault();
+          select(options[Number(e.key) - 1].id);
+        } else if (e.key === " " && !onButton && !right) {
+          e.preventDefault();
+          show("again");
+        }
+        return;
+      }
+      if (key === "h" && phase === "context" && word.example && word.exampleZh && !hint) {
+        e.preventDefault();
+        hintAt(true);
+      } else if (e.key === "1" || ((e.key === " " || e.key === "Enter") && !onButton)) {
+        e.preventDefault();
+        show(hint ? "hard" : "good");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        show(phase === "review" ? "hard" : "again");
+      } else if (e.key === "3" && phase === "review") {
+        e.preventDefault();
+        show("again");
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [answer, canCorrect, choosing, selected, right, options, phase, word, hint, accept]);
 
   useEffect(() => {
     if (!right || answer) return;
@@ -317,14 +382,22 @@ function Flash({ word, app, words, mode, prompt, accept }: FlashProps) {
             {answer && <span className={"judgement " + answer}>{answer === "again" ? <X /> : <Check />}</span>}
           </h1>
           <div className="phonetics">
-            <button aria-label="发音" onClick={() => app.play(word.word, word.language)}>
+            <button
+              aria-label="发音"
+              className={audioPulse === "normal" ? "audioPulse" : undefined}
+              onClick={() => triggerSpeak(false)}
+            >
               {word.language.split("-")[0].toUpperCase()}
               <Volume2 />
             </button>
             {word.pronunciationHint && word.pronunciationHint !== word.word && (
               <span>{word.pronunciationHint}</span>
             )}
-            <button aria-label="慢速朗读" onClick={() => app.play(word.word, word.language, true)}>
+            <button
+              aria-label="慢速朗读"
+              className={audioPulse === "slow" ? "audioPulse" : undefined}
+              onClick={() => triggerSpeak(true)}
+            >
               <Turtle />
             </button>
           </div>

@@ -73,13 +73,14 @@ button:active:not(:disabled),
 @media (max-width: 740px) {
   nav {
     isolation: isolate;
+    will-change: transform;
     transition:
-      transform 0.32s var(--ease),
+      transform 0.3s var(--ease-sheet),
       opacity 0.2s,
       background-color 0.22s;
   }
   nav[data-hidden]:not(:has(:focus-visible)) {
-    transform: translateY(calc(100% + var(--tab-bottom) + 10px));
+    transform: translate3d(0, calc(100% + var(--tab-bottom) + 12px), 0);
     opacity: 0;
     pointer-events: none;
     transition:
@@ -95,12 +96,13 @@ button:active:not(:disabled),
     background: var(--active);
     border-radius: 32px;
     translate: var(--tab-offset, 0%) 0;
+    will-change: translate, transform;
     transition:
-      translate 0.34s cubic-bezier(0.23, 0.9, 0.26, 1.05),
+      translate 0.34s cubic-bezier(0.23, 0.9, 0.26, 1.04),
       transform 0.31s cubic-bezier(0.2, 1.55, 0.32, 1),
       opacity 0.2s;
     z-index: -1;
-    box-shadow: 0 1px 5px #27183709;
+    box-shadow: 0 1px 6px #27183712, inset 0 1px 0 #ffffff66;
   }
   nav[data-tab="books"]::before {
     --tab-offset: 100%;
@@ -166,35 +168,54 @@ button:active:not(:disabled),
     width: 26px;
     height: 26px;
   }
-  .dialogBody {
-    padding-bottom: 26px;
-  }
   dialog[open] {
-    animation: sheetUp 0.3s var(--ease);
+    animation: sheetUp 320ms var(--ease-sheet);
+    will-change: transform, opacity;
+  }
+  dialog[data-closing="true"] {
+    animation: sheetDown 200ms var(--ease-sheet) forwards;
+    pointer-events: none;
   }
   dialog::backdrop {
-    animation: appear 0.24s;
+    animation: appear 240ms ease-out;
+  }
+  dialog[data-closing="true"]::backdrop {
+    animation: depart 200ms ease-in forwards;
   }
 }
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 7px, 0);
   }
 }
 @keyframes popIn {
   0% {
     opacity: 0;
-    transform: scale(0.89);
+    transform: scale(0.86);
   }
-  70% {
-    transform: scale(1.03);
+  65% {
+    transform: scale(1.05);
   }
 }
 @keyframes sheetUp {
   from {
-    opacity: 0;
-    transform: translateY(42px);
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes sheetDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.35;
+    transform: translate3d(0, 100%, 0);
   }
 }
 @keyframes fillUp {
@@ -231,40 +252,92 @@ button:active:not(:disabled),
     opacity: 0;
   }
 }
-.innerPage main.shell,
-.immersive .lessonBar,
+.innerPage main.shell {
+  animation: rise 240ms var(--ease) backwards;
+}
 .spellInput,
 .greeting,
 .dailySign {
-  animation: rise 0.35s var(--ease) backwards;
+  animation: rise 280ms var(--ease) backwards;
 }
 .landing .entryPoints {
-  animation: rise 0.37s 0.045s var(--ease) backwards;
+  animation: rise 300ms 35ms var(--ease) backwards;
 }
 .termScroll {
-  animation: turnPage 0.23s var(--ease);
+  animation: turnPage 210ms var(--ease);
 }
 .judgement,
 .dateCheck,
 .favorite.active svg,
 .meanings svg {
-  animation: popIn 0.3s var(--ease);
+  animation: popIn 280ms var(--ease-spring);
 }
-.lessonTrack i {
-  transition: background 0.3s;
+.meaning {
+  animation: rise 200ms var(--ease) backwards;
 }
-.meaning,
-.explanation,
+.explanation {
+  animation: rise 240ms 40ms var(--ease) backwards;
+}
 .translation,
-.expanded,
-.spellFeedback b {
-  animation: rise 0.25s var(--ease);
+.expanded {
+  animation: rise 210ms var(--ease) backwards;
+}
+.spellFeedback b.green {
+  display: inline-block;
+  animation: popIn 280ms var(--ease-spring);
+}
+.spellFeedback b.red {
+  display: inline-block;
+  animation: choiceShake 280ms var(--ease);
 }
 .wallpaper {
   animation: backdropIn 0.32s ease-out;
 }
 .phonetics button {
-  min-height: 40px;
+  min-height: 44px;
+}
+.sheetAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--back);
+  border: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 520;
+  color: var(--ink);
+  text-align: left;
+}
+.sheetAction small {
+  font-size: 14px;
+  color: var(--sub);
+  font-weight: 460;
+  font-variant-numeric: tabular-nums;
+}
+.sheetAction .lucide {
+  width: 18px;
+  height: 18px;
+  color: var(--sub);
+}
+.fieldGroup {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 530;
+}
+.creditLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  justify-content: flex-start;
 }
 .settingsList {
   display: grid;
@@ -353,44 +426,119 @@ button:active:not(:disabled),
   box-shadow: 0 1px 5px #27183711;
 }
 dialog .segmented button {
+  min-height: 44px;
   padding: 10px 0;
 }
 .toggle {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 36px;
+  gap: 12px;
+  min-height: 48px;
   font-size: 15px;
+  cursor: pointer;
 }
 .toggle input[role="switch"] {
   appearance: none;
+  -webkit-appearance: none;
   border: 0;
-  width: 46px;
-  height: 28px;
-  border-radius: 24px;
+  width: 50px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 99px;
   padding: 3px;
+  flex-shrink: 0;
   background: var(--track);
-  transition: background 0.22s;
+  transition: background-color 220ms var(--ease);
 }
 .toggle input::before {
   content: "";
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 4px #24203140;
-  transition: transform 0.24s var(--ease);
+  transition:
+    transform 240ms var(--ease-spring),
+    width 160ms var(--ease);
+}
+.toggle input:active::before {
+  width: 28px;
 }
 .toggle input:checked {
   background: #339877;
 }
 .toggle input:checked::before {
-  transform: translateX(18px);
+  transform: translateX(20px);
+}
+.toggle input:checked:active::before {
+  transform: translateX(16px);
 }
 .insights {
   font-variant-numeric: tabular-nums;
   gap: 14px;
+}
+.currentBookSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 14px;
+  padding: 13px 16px;
+  text-align: left;
+  min-height: 74px;
+}
+.currentBookSwitch:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.currentBookSwitch .cover {
+  width: 38px;
+}
+.currentBookSwitch .cover span {
+  font-size: 8px;
+}
+.currentBookInfo {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.currentBookInfo small {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 500;
+}
+.currentBookInfo b {
+  font-size: 17px;
+  font-weight: 620;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.currentBookInfo span {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 430;
+}
+.currentBookAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 560;
+  flex-shrink: 0;
+}
+.currentBookAction .lucide {
+  width: 15px;
+  height: 15px;
+  color: var(--sub);
 }
 .insights h2 {
   font-size: 17px;
@@ -476,6 +624,9 @@ dialog .segmented button {
   -webkit-user-select: none;
   display: flex;
   margin-top: 8px;
+}
+.bars.scrubbing {
+  touch-action: none;
 }
 .bars button {
   position: relative;
@@ -649,33 +800,46 @@ dialog .segmented button {
   }
 }
 
+.trend .segmented {
+  padding: 2px;
+}
 .trend .segmented button {
-  min-width: 51px;
-  min-height: 33px;
-  padding: 5px 8px;
+  min-width: 58px;
+  min-height: 44px;
+  padding: 6px 12px;
 }
 select {
+  -webkit-appearance: none;
   appearance: none;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--sub) 50%),
-    linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+  background-image: var(--select-chevron);
   background-repeat: no-repeat;
-  background-position:
-    calc(100% - 17px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 5px 5px;
-  padding-right: 29px;
-  min-height: 43px;
+  background-position: right 11px center;
+  background-size: 16px 16px;
+  padding-right: 34px;
+  min-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+select::picker-icon {
+  display: none;
 }
 .pageHead select,
 .filters select {
-  background: var(--paper);
-  appearance: auto;
-  min-height: 38px;
+  background-color: var(--paper);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 15px 15px;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
   border-radius: 12px;
-  padding: 5px 7px;
+  padding: 6px 28px 6px 10px;
   font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .preview .spread {
   overflow-wrap: anywhere;
@@ -712,10 +876,20 @@ form .spellInput {
 }
 
 ::view-transition-old(root) {
-  animation: depart 0.16s ease-out both;
+  animation: depart 160ms ease-out both;
 }
 ::view-transition-new(root) {
-  animation: appear 0.24s var(--ease) both;
+  animation: viewIn 240ms var(--ease-sheet) both;
+}
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 @keyframes depart {
   to {

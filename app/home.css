@@ -38,7 +38,8 @@
   letter-spacing: -0.035em;
   word-spacing: 0.04em;
   gap: 7px;
-  padding-top: 5px;
+  min-height: 44px;
+  padding-top: 4px;
 }
 .brand .logo {
   width: 27px;
@@ -61,15 +62,16 @@
 .landing nav,
 .innerPage nav {
   background: var(--glass);
-  backdrop-filter: blur(22px) saturate(115%);
-  -webkit-backdrop-filter: blur(22px) saturate(115%);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
   border: 1px solid #ffffff72;
   box-shadow: 0 4px 24px #36234406;
 }
 .dateCheck {
   font-size: 13px;
-  font-weight: 550;
-  padding: 7px 13px;
+  font-weight: 560;
+  min-height: 44px;
+  padding: 8px 14px;
   border-radius: 22px;
   gap: 6px;
 }
@@ -204,6 +206,7 @@ nav .lucide {
   font-size: 21px;
   color: #bf4929;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .entryArrow {
   position: absolute;
@@ -236,8 +239,9 @@ nav .lucide {
   display: grid;
   place-items: center;
   font-size: 14px;
-  width: 30px;
-  height: 30px;
+  font-variant-numeric: tabular-nums;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: #f4f3f5;
 }
@@ -305,16 +309,17 @@ nav .lucide {
     padding-inline: 3px 0;
   }
   .utilities {
-    gap: 3px;
-    margin-right: -3px;
+    gap: 2px;
+    margin-right: -6px;
   }
   .dateCheck {
-    padding: 6px 11px;
-    margin-right: 3px;
+    min-height: 44px;
+    padding: 8px 13px;
+    margin-right: 2px;
   }
   .utilities .iconBtn {
-    height: 39px;
-    width: 38px;
+    height: 44px;
+    width: 44px;
   }
   .utilities .iconBtn .lucide {
     width: 20px;
@@ -332,6 +337,8 @@ nav .lucide {
     width: calc(100% - 44px);
     padding: 5px;
     border-radius: 38px;
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
   }
   .innerPage nav {
     background: #f4f2f5e8;
@@ -402,26 +409,44 @@ nav .lucide {
     font-size: 24px;
   }
   dialog {
+    position: fixed;
+    inset: auto 0 0 0;
     width: 100%;
     max-width: 100%;
-    margin: auto 0 0;
-    border-radius: 25px 25px 0 0;
-    padding-bottom: var(--safeBottom);
-    max-height: 90dvh;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 26px 26px 0 0;
+    max-height: min(88dvh, calc(100dvh - max(20px, var(--safeTop))));
+    box-shadow: 0 -10px 40px #1a0d0824;
   }
   dialog::backdrop {
-    background: #1d132f38;
-    backdrop-filter: blur(4px);
+    background: #1d130f48;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+  .sheetHandle {
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--line);
+    background-color: color-mix(in srgb, var(--sub) 36%, transparent);
+    margin: 10px auto 2px;
   }
   .dialogHead {
-    padding-top: 20px;
+    padding: 8px 20px 14px;
   }
   .dialogHead h2 {
     font-size: 20px;
   }
+  .dialogBody {
+    padding: 4px 20px calc(24px + var(--safeBottom));
+  }
   .toast {
     bottom: auto;
     top: calc(var(--safeTop) + 10px);
+    animation: toastDown 260ms var(--ease-sheet);
   }
   input,
   select,

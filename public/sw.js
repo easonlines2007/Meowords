@@ -1,4 +1,4 @@
-const CACHE = "catalan-vocab-app-v22";
+const CACHE = "catalan-vocab-app-v23";
 const PUBLIC = [
   "/manifest.webmanifest",
   "/fonts/story.woff2",

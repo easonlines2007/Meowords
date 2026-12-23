@@ -2,39 +2,77 @@ dialog {
   color: var(--ink);
   width: min(520px, 94%);
   max-height: 88dvh;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 0;
-  background: white;
-  box-shadow: 0 25px 100px #122e2b30;
+  background: var(--paper);
+  box-shadow: 0 25px 80px #122e2b2b;
   overscroll-behavior: contain;
+  overflow: hidden;
 }
 dialog[open] {
-  animation: enter 0.2s ease-out;
+  display: flex;
+  flex-direction: column;
+  animation: dialogPop 240ms var(--ease-sheet);
+}
+dialog[data-closing="true"] {
+  animation: dialogPopOut 180ms var(--ease-exit) forwards;
+  pointer-events: none;
 }
 dialog::backdrop {
-  background: #102b2b55;
+  background: #1a120f52;
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: appear 220ms ease-out;
+}
+dialog[data-closing="true"]::backdrop {
+  animation: depart 180ms ease-in forwards;
 }
 body:has(dialog[open]) {
   overflow: hidden;
 }
+.sheetChrome {
+  flex: none;
+  background: var(--paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sheetHandle {
+  display: none;
+}
 .dialogBody {
-  padding: 0 28px 28px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 28px 28px;
   overflow-wrap: anywhere;
 }
 .dialogHead {
-  padding: 20px 0 16px;
-  background: white;
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  padding: 20px 28px 14px;
+  background: var(--paper);
 }
 .dialogHead h2 {
   font-size: 21px;
 }
 .dialogHead .iconBtn {
-  margin-right: -6px;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+@keyframes dialogPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+}
+@keyframes dialogPopOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
 }
 .switchBook {
   border: 1px solid var(--line);
@@ -131,10 +169,31 @@ summary {
   font-size: 14px;
   font-weight: 550;
   color: var(--teal);
-  padding: 3px 0;
+  min-height: 44px;
+  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  border-radius: 10px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  background: var(--select-chevron) center/contain no-repeat;
+  transition: transform 200ms var(--ease);
+}
+details[open] > summary::after {
+  transform: rotate(180deg);
 }
 details[open] summary {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 textarea {
   resize: vertical;
@@ -200,7 +259,9 @@ textarea {
 }
 .back {
   font-size: 21px;
-  gap: 10px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px 4px 0;
 }
 .wordList {
   padding-top: 22px;
@@ -208,7 +269,7 @@ textarea {
 .filters {
   display: flex;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .filters select {
   max-width: 165px;
@@ -219,12 +280,38 @@ textarea {
 }
 .search input {
   padding-left: 42px;
+  padding-right: 44px;
 }
 .search .lucide {
   position: absolute;
   top: calc(50% - 9px);
   left: 14px;
   color: var(--sub);
+  pointer-events: none;
+}
+.searchClear {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--sub);
+}
+.searchClear .lucide {
+  position: static;
+  width: 16px;
+  height: 16px;
+  pointer-events: auto;
+}
+.search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.listMeta {
+  margin-bottom: 12px;
+  min-height: 32px;
 }
 .wordRow {
   display: flex;
@@ -234,9 +321,22 @@ textarea {
 }
 .entry {
   border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+  scroll-margin-bottom: 112px;
+  border-radius: 14px;
+  transition: background-color 180ms ease-out;
 }
-.wordList > p {
-  margin-bottom: 12px;
+.entry[data-open="true"] {
+  content-visibility: visible;
+  background: color-mix(in srgb, var(--track) 52%, transparent);
+  border-top-color: transparent;
+  padding-inline: 8px;
+  margin-inline: -8px;
+  margin-block: 4px;
+}
+.entry[data-open="true"] + .entry {
+  border-top-color: transparent;
 }
 .wordRow > .iconBtn:first-child {
   color: var(--teal);
@@ -265,29 +365,35 @@ textarea {
 .wordLine small {
   color: var(--sub);
 }
+.wordLine svg {
+  transition: transform 200ms var(--ease);
+}
 .wordLine[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 .expanded {
-  background: #f8faf9;
-  padding: 22px;
+  background: transparent;
+  padding: 4px 12px 16px;
   border-radius: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 4px;
 }
 .expanded .definition {
-  margin-block: 12px 20px;
-  padding-top: 16px;
+  margin-block: 12px 16px;
+  padding-top: 14px;
 }
 .expanded .other {
   justify-content: flex-start;
 }
 .expanded .example {
-  background: #fff;
+  background: var(--paper);
 }
 .empty {
-  padding-block: 50px;
+  padding-block: 42px;
   color: var(--sub);
   text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
 }
 .voices {
   font-size: 14px;
@@ -307,6 +413,7 @@ textarea {
   align-items: center;
   font-size: 14px;
   color: var(--sub);
+  font-variant-numeric: tabular-nums;
 }
 .score b {
   text-align: right;
@@ -355,8 +462,14 @@ textarea {
   font: 550 19px/1.5 var(--serif);
   margin-bottom: 4px;
 }
+.shelf .link {
+  min-height: 44px;
+  padding-inline: 4px;
+}
 .example .iconBtn {
   color: var(--teal);
+  width: 44px;
+  height: 44px;
 }
 .notes,
 .other {

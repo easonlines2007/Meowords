@@ -1,6 +1,6 @@
 import { categories, fold, matchesWord } from "@/lib/wordSearch";
 import { languageName } from "@/lib/language";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +13,8 @@ import {
   Star,
   Trash2,
   Upload,
-  Volume2
+  Volume2,
+  X
 } from "lucide-react";
 import { createId, DEFAULT_LIMIT, type Book, type VocabWord } from "@/types/vocab";
 import { dailyPlan, dueTime, statusOf } from "@/lib/review";
@@ -26,14 +27,24 @@ interface Props {
   app: Actions;
   now: Date;
   initialId?: string;
+  resetTick?: number;
   learn: () => void;
 }
 
-export function Books({ app, now, initialId, learn }: Props) {
+export function Books({ app, now, initialId, resetTick = 0, learn }: Props) {
   const { state, save } = app;
   const [id, open] = useState(initialId);
   const [modal, setModal] = useState<"import" | "book" | "word" | null>(null);
   const [editing, edit] = useState<VocabWord>();
+  const lastReset = useRef(resetTick);
+  useEffect(() => {
+    if (lastReset.current !== resetTick) {
+      lastReset.current = resetTick;
+      open(undefined);
+      setModal(null);
+      edit(undefined);
+    }
+  }, [resetTick]);
   const book = state.books.find((b) => b.id === id);
   const byBook = useMemo(() => {
     const groups = new Map<string, VocabWord[]>();
@@ -246,25 +257,60 @@ function WordList({
   edit: (w: VocabWord) => void;
 }) {
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [fav, setFav] = useState(false);
   const [limit, setLimit] = useState(40);
   const [expanded, expand] = useState("");
+  const expandedRef = useRef<HTMLDivElement>(null);
   const options = useMemo(() => [...new Set(words.flatMap(categories))], [words]);
-  const q = fold(search.trim());
-  const list = words.filter((w) => {
-    if ((fav && !w.isFavorite) || (category && !categories(w).includes(category))) return false;
-    if (
-      status === "今日到期"
-        ? !w.memory || dueTime(w) > +now
-        : status === "未来计划"
-          ? w.mastered || dueTime(w) <= +now
-          : status && statusOf(w) !== status
-    )
-      return false;
-    return matchesWord(w, q);
-  });
+  const q = fold(deferredSearch.trim());
+  const nowMs = +now;
+  const list = useMemo(
+    () =>
+      words.filter((w) => {
+        if ((fav && !w.isFavorite) || (category && !categories(w).includes(category))) return false;
+        if (
+          status === "今日到期"
+            ? !w.memory || dueTime(w) > nowMs
+            : status === "未来计划"
+              ? w.mastered || dueTime(w) <= nowMs
+              : status && statusOf(w) !== status
+        )
+          return false;
+        return matchesWord(w, q);
+      }),
+    [words, fav, category, status, nowMs, q]
+  );
+  const hasFilters = Boolean(search || status || category || fav);
+
+  useEffect(() => {
+    setLimit(40);
+  }, [q, status, category, fav]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const frame = window.requestAnimationFrame(() => {
+      const node = expandedRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom > window.innerHeight - 92) {
+        node.scrollIntoView({
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "nearest"
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [expanded]);
+
+  function clearFilters() {
+    setSearch("");
+    setStatus("");
+    setCategory("");
+    setFav(false);
+  }
 
   return (
     <section className="panel wordList">
@@ -278,6 +324,16 @@ function WordList({
             placeholder="搜索单词、释义或标签"
             onChange={(e) => setSearch(e.target.value)}
           />
+          {search && (
+            <button
+              type="button"
+              className="searchClear"
+              aria-label="清除搜索"
+              onClick={() => setSearch("")}
+            >
+              <X />
+            </button>
+          )}
         </label>
         <select aria-label="词条状态" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">全部状态</option>
@@ -296,67 +352,84 @@ function WordList({
           收藏
         </button>
       </div>
-      <p className="muted">共 {list.length} 词</p>
-      {list.slice(0, limit).map((w) => (
-        <div key={w.id} className="entry">
-          <div className="wordRow">
-            <button aria-label={"朗读 " + w.word} className="iconBtn" onClick={() => app.play(w.word, w.language)}>
-              <Volume2 />
-            </button>
-            <button
-              className="wordLine"
-              aria-expanded={expanded === w.id}
-              onClick={() => expand(expanded === w.id ? "" : w.id)}
-            >
-              <b dir="auto" lang={w.language}>
-                {w.word}
-              </b>
-              <span dir="auto">{w.zhMeaning}</span>
-              <small>{statusOf(w)}</small>
-              <ChevronDown />
-            </button>
-            <Favorite word={w} app={app} />
-            <button className="iconBtn" aria-label={"编辑 " + w.word} onClick={() => edit(w)}>
-              <Pencil />
-            </button>
-          </div>
-          {expanded === w.id && (
-            <div className="expanded">
-              <p>{[languageName(w.language), w.pronunciationHint, ...categories(w)].filter(Boolean).join(" · ")}</p>
-              <Definition word={w} app={app} />
-              {w.mastered ? (
-                <button
-                  className="secondary"
-                  onClick={() =>
-                    app.updateWord({
-                      ...w,
-                      mastered: false,
-                      firstLearnedAt: w.memory ? w.firstLearnedAt : null,
-                      planDate: null,
-                      memory: w.memory ? { ...w.memory, due: now.toISOString() } : null
-                    })
-                  }
-                >
-                  恢复学习
-                </button>
-              ) : (
-                <p className="muted">
-                  {w.memory
-                    ? "下次复习 " + new Date(w.memory.due).toLocaleString("zh-CN")
-                    : "计划学习 " + (w.planDate || toDateKey(now))}
-                </p>
-              )}
+      <div className="spread listMeta">
+        <p className="muted">共 {list.length} 词</p>
+        {hasFilters && (
+          <button type="button" className="link" onClick={clearFilters}>
+            清空筛选
+          </button>
+        )}
+      </div>
+      {list.slice(0, limit).map((w) => {
+        const isOpen = expanded === w.id;
+        return (
+          <div key={w.id} ref={isOpen ? expandedRef : undefined} className="entry" data-open={isOpen || undefined}>
+            <div className="wordRow">
+              <button aria-label={"朗读 " + w.word} className="iconBtn" onClick={() => app.play(w.word, w.language)}>
+                <Volume2 />
+              </button>
+              <button
+                className="wordLine"
+                aria-expanded={isOpen}
+                onClick={() => expand(isOpen ? "" : w.id)}
+              >
+                <b dir="auto" lang={w.language}>
+                  {w.word}
+                </b>
+                <span dir="auto">{w.zhMeaning}</span>
+                <small>{statusOf(w)}</small>
+                <ChevronDown />
+              </button>
+              <Favorite word={w} app={app} />
+              <button className="iconBtn" aria-label={"编辑 " + w.word} onClick={() => edit(w)}>
+                <Pencil />
+              </button>
             </div>
-          )}
-        </div>
-      ))}
+            {isOpen && (
+              <div className="expanded">
+                <p>{[languageName(w.language), w.pronunciationHint, ...categories(w)].filter(Boolean).join(" · ")}</p>
+                <Definition word={w} app={app} />
+                {w.mastered ? (
+                  <button
+                    className="secondary"
+                    onClick={() =>
+                      app.updateWord({
+                        ...w,
+                        mastered: false,
+                        firstLearnedAt: w.memory ? w.firstLearnedAt : null,
+                        planDate: null,
+                        memory: w.memory ? { ...w.memory, due: now.toISOString() } : null
+                      })
+                    }
+                  >
+                    恢复学习
+                  </button>
+                ) : (
+                  <p className="muted">
+                    {w.memory
+                      ? "下次复习 " + new Date(w.memory.due).toLocaleString("zh-CN")
+                      : "计划学习 " + (w.planDate || toDateKey(now))}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {limit < list.length && (
         <button className="secondary" onClick={() => setLimit(limit + 60)}>
           显示更多
         </button>
       )}
       {!list.length && (
-        <p className="empty">{words.length ? "没有匹配的单词" : "这本词书还没有单词，试试添加或导入。"}</p>
+        <div className="empty">
+          <p>{words.length ? "没有匹配的单词" : "这本词书还没有单词，试试添加或导入。"}</p>
+          {hasFilters && (
+            <button type="button" className="secondary" onClick={clearFilters}>
+              清空筛选
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

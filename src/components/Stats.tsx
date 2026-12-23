@@ -1,25 +1,87 @@
 import { choices, gradeLabels } from "@/lib/review";
-import { useMemo, useState } from "react";
-import { Flame, Clock3, CalendarDays, AudioLines, CheckCircle2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  AudioLines,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Flame,
+  SlidersHorizontal,
+  Star
+} from "lucide-react";
 import { insights, duration } from "@/lib/insights";
 import { toDateKey } from "@/lib/date";
-import type { Actions } from "./shared";
+import { Cover, Dialog, LimitDialog, type Actions } from "./shared";
 
-export function Stats({ app, now }: { app: Actions; now: Date }) {
-  const { state } = app;
+export function Stats({ app, now, browse }: { app: Actions; now: Date; browse: (id?: string) => void }) {
+  const { state, save } = app;
+  const activeBook = state.books.find((b) => b.id === state.activeId) ?? state.books[0];
   const [bookId, book] = useState("");
   const [span, setSpan] = useState(7);
   const [selected, select] = useState("");
+  const [popup, show] = useState<"books" | "limit" | null>(null);
+  const close = () => show(null);
+  const activeWordCount = useMemo(
+    () => state.words.filter((w) => w.bookId === activeBook.id).length,
+    [state.words, activeBook.id]
+  );
+  const [scrubbing, setScrubbing] = useState(false);
+  const gesture = useRef<{ id: number; x: number; y: number; active: boolean; locked: boolean }>({
+    id: -1,
+    x: 0,
+    y: 0,
+    active: false,
+    locked: false
+  });
   const date = toDateKey(now);
   const data = useMemo(() => insights(state, now, bookId, span), [state, date, bookId, span]);
   const { series, total, learned, size, mastered, tricky, future } = data;
   const today = series[series.length - 1];
   const point = series.find((p) => p.date === selected) ?? today;
-  function scrub(e: React.PointerEvent<HTMLDivElement>) {
-    if (!e.buttons) return;
+  function pickAt(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const i = Math.max(0, Math.min(span - 1, Math.floor(((e.clientX - rect.left) * span) / rect.width)));
     select(series[i].date);
+  }
+  function onScrubStart(e: React.PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary) return;
+    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, active: true, locked: false };
+    pickAt(e);
+  }
+  function onScrubMove(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (!g.active || g.id !== e.pointerId) return;
+    if (!g.locked) {
+      const dx = Math.abs(e.clientX - g.x);
+      const dy = Math.abs(e.clientY - g.y);
+      if (dx < 6 && dy < 6) return;
+      if (dy > dx) {
+        g.active = false;
+        return;
+      }
+      g.locked = true;
+      setScrubbing(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    pickAt(e);
+  }
+  function onScrubEnd(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (g.id !== e.pointerId) return;
+    const wasLocked = g.locked;
+    g.active = false;
+    g.locked = false;
+    if (wasLocked) {
+      setScrubbing(false);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+    }
   }
   const peak = Math.max(1, ...series.map((p) => p.count));
   const ratio = size ? Math.round((100 * learned) / size) : 0;
@@ -45,6 +107,25 @@ export function Stats({ app, now }: { app: Actions; now: Date }) {
         </select>
       </div>
       <div className="insights stack">
+        <button
+          type="button"
+          className="panel currentBookSwitch"
+          onClick={() => show("books")}
+          aria-label={"切换词书，当前" + activeBook.name}
+        >
+          <Cover book={activeBook} />
+          <span className="currentBookInfo">
+            <small>当前词书</small>
+            <b>{activeBook.name}</b>
+            <span>
+              {activeWordCount} 词 · {activeBook.limit ? "每日 " + activeBook.limit + " 新词" : "仅复习"}
+            </span>
+          </span>
+          <span className="currentBookAction">
+            切换
+            <ChevronDown />
+          </span>
+        </button>
         <section className="panel statsHero">
           <div className="spread">
             <h2>今日学习</h2>
@@ -97,11 +178,13 @@ export function Stats({ app, now }: { app: Actions; now: Date }) {
           </div>
           <div
             key={span}
-            className={"bars " + (span === 30 ? "monthly" : "")}
+            className={"bars" + (span === 30 ? " monthly" : "") + (scrubbing ? " scrubbing" : "")}
             role="group"
             aria-label="每日词数"
-            onPointerDown={scrub}
-            onPointerMove={scrub}
+            onPointerDown={onScrubStart}
+            onPointerMove={onScrubMove}
+            onPointerUp={onScrubEnd}
+            onPointerCancel={onScrubEnd}
           >
             {series.map((d, i) => (
               <button
@@ -209,6 +292,54 @@ export function Stats({ app, now }: { app: Actions; now: Date }) {
           )}
         </section>
       </div>
+      {popup === "books" && (
+        <Dialog title="我的学习" close={close}>
+          <div className="stack">
+            {state.books.map((b) => {
+              const list = state.words.filter((w) => w.bookId === b.id);
+              return (
+                <button
+                  key={b.id}
+                  className="switchBook"
+                  onClick={async () => {
+                    if (b.id === activeBook.id || (await save({ ...state, activeId: b.id }))) {
+                      if (bookId && bookId === activeBook.id) book(b.id);
+                      close();
+                    }
+                  }}
+                >
+                  <Cover book={b} />
+                  <span className="summaryText">
+                    <b>{b.name}</b>
+                    <span>
+                      已学 {list.filter((w) => w.firstLearnedAt).length} / {list.length} 词
+                    </span>
+                  </span>
+                  {activeBook.id === b.id && <Check />}
+                </button>
+              );
+            })}
+            <button className="sheetAction" onClick={() => show("limit")}>
+              <span className="row">
+                <SlidersHorizontal />
+                每日新词目标
+              </span>
+              <small>{activeBook.limit} 词</small>
+            </button>
+            <button className="sheetAction" onClick={() => browse(activeBook.id)}>
+              <span className="row">
+                <Star />
+                查看词表和收藏
+              </span>
+              <ArrowRight />
+            </button>
+            <button className="primary" onClick={() => browse()}>
+              管理或导入词书
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {popup === "limit" && <LimitDialog book={activeBook} app={app} close={close} />}
     </>
   );
 }

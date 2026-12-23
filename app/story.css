@@ -34,6 +34,8 @@
   opacity: 0.16;
   -webkit-mask-image: linear-gradient(transparent, black 16%);
   mask-image: linear-gradient(transparent, black 16%);
+  contain: strict;
+  transform: translateZ(0);
 }
 .innerPage .wallpaper {
   display: none;
@@ -54,7 +56,7 @@
   flex: none;
 }
 .greeting h1 {
-  margin: 13px 0 12px;
+  margin: 14px 0 4px;
   font:
     400 min(43px, calc(85vw / var(--letters)))/1.24 "ZCOOL KuaiLe",
     "Kaiti SC",
@@ -87,11 +89,11 @@
   box-shadow: 0 2px 6px #63371408;
 }
 .bookPicker {
-  background: transparent;
+  background: color-mix(in srgb, var(--glass) 62%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  min-height: 35px;
-  padding: 5px 13px;
+  min-height: 44px;
+  padding: 8px 16px;
 }
 .dateCheck {
   background: var(--glass);
@@ -163,11 +165,17 @@
   margin-top: 3px;
 }
 .landing .entryPoints > button {
-  background: #fffcf197;
+  background: #fffcf19e;
   border-radius: 20px;
   box-shadow:
-    0 4px 8px #50261108,
-    inset 0 1px 0 #ffffff73;
+    0 4px 10px #5026110a,
+    inset 0 1px 0 #ffffff8c;
+}
+.landing .entryPoints > button[data-due="true"] {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+.landing .entryPoints > button[data-empty="true"] .entryCount b {
+  color: var(--sub);
 }
 .entryArrow {
   color: var(--binding);
@@ -200,12 +208,15 @@
 }
 .landing nav,
 .innerPage nav {
-  background: #efe3d5dd;
+  background: #efe3d5e6;
   border: 1px solid var(--line);
-  box-shadow: 0 4px 10px #512d1308;
+  box-shadow:
+    0 8px 24px #45230d16,
+    0 1px 3px #45230d0d,
+    inset 0 1px 0 #ffffff85;
 }
 .innerPage nav {
-  background: #f4ede5ed;
+  background: #f4ede5f0;
 }
 .scenes {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -242,6 +253,10 @@
   .greeting h1 {
     margin: 8px 0 6px;
     font-size: min(36px, calc(85vw / var(--letters)));
+  }
+  .bookPicker {
+    min-height: 40px;
+    padding: 6px 14px;
   }
   .landing .entryPoints > button {
     min-height: 91px;
@@ -292,15 +307,21 @@
     color: #804629;
   }
   .landing .entryPoints > button {
-    background: #ffe5cb10;
-    box-shadow: inset 0 1px 0 #ffe5cb1a;
+    background: #ffe5cb12;
+    box-shadow: inset 0 1px 0 #ffe5cb1f;
+  }
+  .landing .entryPoints > button[data-due="true"] {
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
   }
   .entryArrow {
     background: #ffe8d31a;
   }
   .landing nav,
   .innerPage nav {
-    background: #382b23f2;
+    background: #362820f2;
+    box-shadow:
+      0 10px 28px #0c060354,
+      inset 0 1px 0 #ffead61a;
   }
   .scenes button span {
     background-color: #392922;

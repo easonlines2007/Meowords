@@ -21,6 +21,8 @@ import { Preferences } from "./Preferences";
 
 export function VocabApp() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadLibrary>>>();
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const db = useRef<Awaited<ReturnType<typeof openLibrary>> | null>(null);
   const saving = useRef(false);
   const [error, setError] = useState(false);
@@ -28,6 +30,7 @@ export function VocabApp() {
   const messageTimer = useRef<number>(0);
   const [view, setView] = useState<ViewKey>("learn");
   const [openBook, setOpenBook] = useState<string>();
+  const [booksReset, setBooksReset] = useState(0);
   const [mode, setMode] = useState<Mode | null>(null);
   const [dark, setDark] = useState(false);
   useLayoutEffect(() => {
@@ -80,7 +83,10 @@ export function VocabApp() {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator)
       navigator.serviceWorker.register("/sw.js").catch(() => notify("离线缓存不可用，联网时仍可学习"));
     const tick = () => setNow(new Date());
-    const timer = setInterval(tick, 10000);
+    const intervalTick = () => {
+      if (!document.hidden) tick();
+    };
+    const timer = setInterval(intervalTick, 10000);
     window.addEventListener("focus", tick);
     document.addEventListener("visibilitychange", tick);
     return () => {
@@ -95,24 +101,28 @@ export function VocabApp() {
     };
   }, [notify]);
 
-  async function save(next: VocabState) {
-    if (!data || !db.current || saving.current) return false;
-    saving.current = true;
-    try {
-      const revision = await persist(db.current, data.state, next, data.revision);
-      setData({ state: next, revision });
-      setNow(new Date());
-      return true;
-    } catch (reason) {
-      if (reason instanceof Conflict) {
-        setData(await loadLibrary(db.current, window.localStorage));
-        notify("其他标签页已更新数据，已重新载入，请重试");
-      } else notify("保存失败，请检查浏览器剩余空间后重试");
-      return false;
-    } finally {
-      saving.current = false;
-    }
-  }
+  const save = useCallback(
+    async (next: VocabState) => {
+      const current = dataRef.current;
+      if (!current || !db.current || saving.current) return false;
+      saving.current = true;
+      try {
+        const revision = await persist(db.current, current.state, next, current.revision);
+        setData({ state: next, revision });
+        setNow(new Date());
+        return true;
+      } catch (reason) {
+        if (reason instanceof Conflict) {
+          setData(await loadLibrary(db.current, window.localStorage));
+          notify("其他标签页已更新数据，已重新载入，请重试");
+        } else notify("保存失败，请检查浏览器剩余空间后重试");
+        return false;
+      } finally {
+        saving.current = false;
+      }
+    },
+    [notify]
+  );
 
   function transition(change: () => void) {
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -121,18 +131,30 @@ export function VocabApp() {
     }
     document.startViewTransition(() => flushSync(change));
   }
-  function go(next: ViewKey, bookId?: string) {
-    stopSpeech();
-    // Only the keyed page animates on tab changes. Keep the tab bar live for rapid taps.
-    setMessage("");
-    setMode(null);
-    setView(next);
-    setOpenBook(bookId);
-    window.scrollTo(0, 0);
-  }
+  const go = useCallback(
+    (next: ViewKey, bookId?: string) => {
+      stopSpeech();
+      if (next === view && !mode && !bookId) {
+        if (next === "books") setBooksReset((n) => n + 1);
+        window.scrollTo({
+          top: 0,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+        });
+        return;
+      }
+      // Only the keyed page animates on tab changes. Keep the tab bar live for rapid taps.
+      setMessage("");
+      setMode(null);
+      setView(next);
+      setOpenBook(bookId);
+      window.scrollTo(0, 0);
+    },
+    [view, mode]
+  );
 
+  const state = data?.state;
   const date = now.toDateString();
-  const days = useMemo(() => streak(data?.state.reviewLog ?? [], now), [data?.state.reviewLog, date]);
+  const days = useMemo(() => streak(state?.reviewLog ?? [], now), [state?.reviewLog, date]);
   const today = toDateKey(now);
   const scene = preview?.day === today ? preview.name : dailyScene(now);
   const theme = dark ? (view === "learn" ? "#30221d" : "#1e1a18") : view === "learn" ? "#f7eddc" : "#f8f4ee";
@@ -140,6 +162,18 @@ export function VocabApp() {
     document.documentElement.style.setProperty("--surface", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
   }, [theme]);
+
+  const app = useMemo(() => (state ? makeActions(state, save, notify) : null), [state, save, notify]);
+  const book = useMemo(() => state?.books.find((b) => b.id === state.activeId), [state?.books, state?.activeId]);
+  const words = useMemo(
+    () => (state && book ? state.words.filter((w) => w.bookId === book.id) : []),
+    [state?.words, book?.id]
+  );
+  const plan = useMemo(() => (book ? dailyPlan(words, book.limit, now) : null), [words, book?.limit, now]);
+  const checkins = useMemo(
+    () => (state ? new Set([...(state.checkins || []), ...state.reviewLog.map((log) => log.date)]) : new Set<string>()),
+    [state?.checkins, state?.reviewLog]
+  );
 
   if (error)
     return (
@@ -167,23 +201,18 @@ export function VocabApp() {
         </div>
       </main>
     );
-  if (!data)
+  if (!state || !app || !book || !plan)
     return (
       <div className="landing">
         <Launch ready={false} />
       </div>
     );
-  const state = data.state;
-  const app = makeActions(state, save, notify);
-  const book = state.books.find((b) => b.id === state.activeId)!;
-  const words = state.words.filter((w) => w.bookId === book.id);
-  const plan = dailyPlan(words, book.limit, now);
-  const checkins = new Set([...(state.checkins || []), ...state.reviewLog.map((log) => log.date)]);
   const signed = checkins.has(today);
+  const currentState = state;
   async function checkIn() {
     if (signed) return;
     const play = prepareChime("checkin");
-    if (await save({ ...state, checkins: [...(state.checkins || []), today] })) {
+    if (await save({ ...currentState, checkins: [...(currentState.checkins || []), today] })) {
       open(null);
       play?.();
     }
@@ -247,8 +276,10 @@ export function VocabApp() {
               browse={(id) => go("books", id)}
             />
           ))}
-        {view === "books" && <Books app={app} now={now} initialId={openBook} learn={() => go("learn")} />}
-        {view === "stats" && <Stats app={app} now={now} />}
+        {view === "books" && (
+          <Books app={app} now={now} initialId={openBook} resetTick={booksReset} learn={() => go("learn")} />
+        )}
+        {view === "stats" && <Stats app={app} now={now} browse={(id) => go("books", id)} />}
         {view === "settings" && (
           <Preferences
             app={app}

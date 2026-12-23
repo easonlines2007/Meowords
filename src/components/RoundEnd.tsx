@@ -64,25 +64,28 @@ export function RoundEnd({ app, round, mode, words, again, leave, more, undo }: 
         </button>
       </div>
       <div className="termScroll recap">
-        {list.map(({ word, rating }) => (
-          <button key={word.id} className="spread" onClick={() => app.play(word.word, word.language)}>
-            <span>
-              <b dir="auto" lang={word.language}>
-                {word.word}
-              </b>
-              {visible && <small>{word.zhMeaning}</small>}
-            </span>
-            <span>
-              {mistakes.includes(word.id)
-                ? "拼写待练"
-                : rating === "mastered"
-                  ? "已掌握"
-                  : rating === "again" || rating === "hard"
-                    ? "需巩固"
-                    : "已完成"}
-            </span>
-          </button>
-        ))}
+        {list.map(({ word, rating }) => {
+          const needsWork = mistakes.includes(word.id) || rating === "again" || rating === "hard";
+          return (
+            <button key={word.id} className="spread" onClick={() => app.play(word.word, word.language)}>
+              <span>
+                <b dir="auto" lang={word.language}>
+                  {word.word}
+                </b>
+                {visible && <small>{word.zhMeaning}</small>}
+              </span>
+              <span data-tone={needsWork ? "warn" : undefined}>
+                {mistakes.includes(word.id)
+                  ? "拼写待练"
+                  : rating === "mastered"
+                    ? "已掌握"
+                    : rating === "again" || rating === "hard"
+                      ? "需巩固"
+                      : "已完成"}
+              </span>
+            </button>
+          );
+        })}
       </div>
       <div className="spellOptions">
         <button disabled={!list.length} onClick={() => setSpelling(list.map((r) => r.word))}>

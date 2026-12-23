@@ -128,6 +128,8 @@ test("the home greeting follows local time and changes across days", () => {
     assert.equal(message, greeting(local((hours[i + 1] ?? 24) - 1)));
     assert.notEqual(message, greeting(local(hour, 15)));
     if (i) assert.notEqual(message, greeting(local(hour - 1)));
+    const span = new Set(Array.from({ length: 10 }, (_, offset) => greeting(local(hour, 14 + offset))));
+    assert.equal(span.size, 10, `hour ${hour} should rotate across 10 unique greetings`);
   }
   assert.equal(dailyScene(local(0)), dailyScene(local(23)));
   assert.notEqual(dailyScene(local(23)), dailyScene(local(0, 15)));

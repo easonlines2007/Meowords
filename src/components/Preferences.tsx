@@ -206,8 +206,8 @@ export function Preferences({
                 onChange={(e) => configure({ autoSpeak: e.target.checked })}
               />
             </label>
-            <div>
-              朗读速度
+            <div className="fieldGroup">
+              <span>朗读速度</span>
               <div className="segmented" role="group" aria-label="朗读速度">
                 {[0.75, 0.9, 1, 1.15, 1.25].map((speed) => (
                   <button
@@ -255,7 +255,9 @@ export function Preferences({
                       {progress === null ? "下载离线发音包 · 29 MB" :
                         progress === 100 ? "已下载 · 重新检查" : "下载中 " + progress + "%"}
                     </button>
-                    <small><a href="/ona-v1/credits.txt" target="_blank" rel="noreferrer">Piper · UPC Ona 语音来源与许可</a></small>
+                    <a className="creditLink" href="/ona-v1/credits.txt" target="_blank" rel="noreferrer">
+                      Piper · UPC Ona 语音来源与许可
+                    </a>
                   </>
                 )}
               </>
