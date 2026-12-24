@@ -157,7 +157,17 @@ export function VocabApp() {
   const days = useMemo(() => streak(state?.reviewLog ?? [], now), [state?.reviewLog, date]);
   const today = toDateKey(now);
   const scene = preview?.day === today ? preview.name : dailyScene(now);
-  const theme = dark ? (view === "learn" ? "#30221d" : "#1e1a18") : view === "learn" ? "#f7eddc" : "#f8f4ee";
+  const theme = dark
+    ? mode
+      ? "#211a16"
+      : view === "learn"
+        ? "#30221d"
+        : "#1e1a18"
+    : mode
+      ? "#f5ecdf"
+      : view === "learn"
+        ? "#f7eddc"
+        : "#f8f4ee";
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("--surface", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme);
@@ -230,6 +240,11 @@ export function VocabApp() {
   return (
     <div className={mode ? "immersive" : view === "learn" ? "landing" : "innerPage"}>
       <Launch ready />
+      <div
+        className="ambient"
+        aria-hidden
+        style={{ "--scene-art": `url("${storyAsset(scene)}")` } as React.CSSProperties}
+      />
       <div className="wallpaper" aria-hidden />
       {!mode && (
         <header className="top">

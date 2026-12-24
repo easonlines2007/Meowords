@@ -415,15 +415,15 @@ nav .lucide {
     max-width: 100%;
     margin: 0;
     border: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid #ffffffb5;
     border-radius: 26px 26px 0 0;
     max-height: min(88dvh, calc(100dvh - max(20px, var(--safeTop))));
-    box-shadow: 0 -10px 40px #1a0d0824;
+    box-shadow: 0 -12px 44px #1a0d082e, inset 0 1px 0 #ffffffcf;
   }
   dialog::backdrop {
-    background: #1d130f48;
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
+    background: #1b120e5c;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
   .sheetHandle {
     display: block;

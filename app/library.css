@@ -2,11 +2,13 @@ dialog {
   color: var(--ink);
   width: min(520px, 94%);
   max-height: 88dvh;
-  border: 1px solid var(--line);
+  border: 1px solid #ffffffa6;
   border-radius: var(--radius);
   padding: 0;
-  background: var(--paper);
-  box-shadow: 0 25px 80px #122e2b2b;
+  background: #fffdfae3;
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  box-shadow: 0 25px 80px #122e2b2b, inset 0 1px 0 #ffffffcf;
   overscroll-behavior: contain;
   overflow: hidden;
 }
@@ -20,9 +22,9 @@ dialog[data-closing="true"] {
   pointer-events: none;
 }
 dialog::backdrop {
-  background: #1a120f52;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: #18110e5e;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   animation: appear 220ms ease-out;
 }
 dialog[data-closing="true"]::backdrop {
@@ -33,7 +35,7 @@ body:has(dialog[open]) {
 }
 .sheetChrome {
   flex: none;
-  background: var(--paper);
+  background: transparent;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -52,7 +54,7 @@ body:has(dialog[open]) {
 }
 .dialogHead {
   padding: 20px 28px 14px;
-  background: var(--paper);
+  background: transparent;
 }
 .dialogHead h2 {
   font-size: 21px;

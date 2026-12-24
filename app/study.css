@@ -88,6 +88,21 @@
   display: flex;
   flex-direction: column;
   overflow-wrap: anywhere;
+  padding-bottom: 12px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 8px,
+    black calc(100% - 20px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 8px,
+    black calc(100% - 20px),
+    transparent 100%
+  );
   animation: enter 0.2s ease-out;
 }
 .termScroll::-webkit-scrollbar {
@@ -167,23 +182,40 @@
     sans-serif;
 }
 .phonetics button {
-  gap: 6px;
-  background: #3520400e;
-  padding: 6px 13px;
+  gap: 5px;
+  padding: 0 11px;
   min-height: 44px;
   border-radius: 22px;
   font:
-    620 13px "DM Sans Variable",
+    620 12.5px "DM Sans Variable",
     sans-serif;
   color: #443e4c;
 }
+.phonetics button:first-child {
+  position: relative;
+  isolation: isolate;
+}
+.phonetics button:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  z-index: -1;
+  border-radius: 99px;
+  background: #fffcf773;
+  border: 1px solid #ffffffa8;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 #ffffffd4;
+}
 .phonetics button .lucide {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .phonetics button:last-child {
   padding: 0;
   background: none;
+  border: 0;
+  box-shadow: none;
   width: 44px;
   height: 44px;
 }
@@ -216,13 +248,16 @@
 }
 .concealed {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .concealed i {
-  border-radius: 7px;
-  background: linear-gradient(93deg, #ffffff69, #ffffff26);
-  height: 21px;
-  width: 53%;
+  border-radius: 8px;
+  background: linear-gradient(92deg, #ffffffbf 0%, #ffffff38 100%);
+  border: 1px solid #ffffff85;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  height: 22px;
+  width: 54%;
 }
 .concealed i + i {
   width: 34%;
@@ -243,8 +278,13 @@
 .studySheet,
 .meanings button {
   text-align: left;
-  background: #ffffff69;
-  border: 1px solid #ffffff73;
+  background: #fffdf96e;
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid #ffffffba;
+  box-shadow:
+    0 8px 28px #4a2d1612,
+    inset 0 1px 0 #ffffffeb;
   border-radius: 18px;
   overflow-wrap: anywhere;
 }
@@ -263,7 +303,9 @@
   float: right;
   width: 44px;
   height: 44px;
-  margin: -8px -10px 0 4px;
+  margin: -8px -10px 0 6px;
+  background: #ffffff70;
+  border: 1px solid #ffffff8c;
 }
 .translation {
   font-size: 15px;
@@ -334,21 +376,27 @@
   display: block;
   font: 590 20px var(--serif);
 }
+.meanings button:active:not(:disabled) {
+  background: #fffdf9ba;
+  box-shadow:
+    0 4px 16px #4a2d1616,
+    inset 0 1px 0 #ffffff;
+}
 .meanings button:disabled {
   opacity: 0.52;
 }
 .meanings .correct:disabled {
-  background: #c9f0e2c9;
+  background: #c5f0e0ba;
   color: #08654d;
   opacity: 1;
-  border-color: #84d0b6;
+  border-color: #7ccdb0;
   animation: choicePop 280ms var(--ease-spring);
 }
 .meanings .incorrect:disabled {
-  background: #ffd5cac9;
+  background: #ffd3c7ba;
   color: #993624;
   opacity: 1;
-  border-color: #e7a594;
+  border-color: #e7a191;
   animation: choiceShake 300ms var(--ease);
 }
 @keyframes choicePop {
@@ -400,7 +448,11 @@
   width: 46px;
   padding: 12px;
   border-radius: 50%;
-  background: #ffffff7d;
+  background: #fffdf98c;
+  border: 1px solid #ffffffa8;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 16px #4a2d1610, inset 0 1px 0 #ffffffd4;
 }
 .recallGuide {
   margin: auto 0 6svh;
@@ -412,48 +464,50 @@
 .responses {
   flex: none;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   padding: 12px 0 4px;
   justify-content: space-around;
 }
 .responses button {
   flex: 1;
-  min-height: 62px;
+  min-height: 68px;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 560;
+  letter-spacing: 0.02em;
   position: relative;
-  padding: 0 8px 8px;
+  padding: 0 4px 10px;
   border-radius: 16px;
-  background: #ffffff78;
-  border: 1px solid var(--line);
-  box-shadow: 0 2px 8px #4a2a1408, inset 0 1px 0 #ffffff85;
+  background: none;
+  border: 0;
+  box-shadow: none;
   touch-action: manipulation;
 }
 .responses button::after {
   content: "";
   position: absolute;
-  bottom: 9px;
-  width: 24px;
+  bottom: 12px;
+  width: 16px;
   height: 3.5px;
   border-radius: 99px;
-  background: var(--signal, #584562);
-  transition: width 180ms var(--ease);
+  background: var(--signal, color-mix(in srgb, var(--sub) 55%, transparent));
+  transition:
+    width 180ms var(--ease),
+    opacity 160ms ease-out;
 }
 .yes {
-  --signal: #129478;
+  --signal: #239b82;
 }
 .maybe {
-  --signal: #e39e1f;
+  --signal: #e2a227;
 }
 .no {
-  --signal: #e25335;
+  --signal: #df583d;
 }
 .responses button:active:not(:disabled) {
-  background: color-mix(in srgb, var(--signal, var(--teal)) 14%, #ffffff98);
-  border-color: color-mix(in srgb, var(--signal, var(--teal)) 36%, transparent);
+  background: #3d28170d;
 }
 .responses button:active:not(:disabled)::after {
-  width: 34px;
+  width: 24px;
 }
 .recapNote {
   font-size: 14px;
@@ -471,7 +525,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: #ffffff92;
+  background: #fffdf994;
+  border: 1px solid #ffffffb5;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 4px 16px #4a2d160e, inset 0 1px 0 #ffffffd4;
   border-radius: 40px;
   min-height: 44px;
   font-size: 15px;

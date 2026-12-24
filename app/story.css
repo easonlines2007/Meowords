@@ -23,6 +23,52 @@
   --binding: #75412b;
   --stars: #ba7438;
 }
+.ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
+}
+.innerPage .ambient {
+  display: none;
+}
+.landing .ambient {
+  background:
+    radial-gradient(82% 52% at 18% 76%, #f0c29a3d 0%, transparent 66%),
+    radial-gradient(76% 48% at 86% 24%, #e9c9a633 0%, transparent 68%),
+    radial-gradient(70% 42% at 50% 94%, #d6b69529 0%, transparent 72%);
+}
+.immersive .ambient {
+  background:
+    radial-gradient(88% 58% at 18% 34%, #e5a97666 0%, transparent 66%),
+    radial-gradient(84% 56% at 86% 68%, #cfa78658 0%, transparent 68%),
+    radial-gradient(74% 50% at 78% 18%, #aac7b74c 0%, transparent 66%),
+    linear-gradient(180deg, #f5ecdf 0%, #f0e1cc 54%, #eadac5 100%);
+}
+.immersive .ambient::before {
+  content: "";
+  position: absolute;
+  inset: -14%;
+  background: var(--scene-art) center / cover no-repeat;
+  filter: blur(54px) saturate(1.25);
+  transform: scale(1.22) translateZ(0);
+  opacity: 0.22;
+}
+.immersive .ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    #f5ecdfb8 0%,
+    #f5ecdf18 22%,
+    #f5ecdf14 74%,
+    #efe2cfcc 100%
+  );
+}
 .wallpaper {
   position: absolute;
   inset: 0;
@@ -41,7 +87,7 @@
   display: none;
 }
 .immersive .wallpaper {
-  opacity: 0.085;
+  opacity: 0.055;
 }
 .landing,
 .immersive {
@@ -165,11 +211,14 @@
   margin-top: 3px;
 }
 .landing .entryPoints > button {
-  background: #fffcf19e;
+  background: #fffcf58f;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid #ffffffa6;
   border-radius: 20px;
   box-shadow:
-    0 4px 10px #5026110a,
-    inset 0 1px 0 #ffffff8c;
+    0 8px 24px #522d120f,
+    inset 0 1px 0 #ffffffd4;
 }
 .landing .entryPoints > button[data-due="true"] {
   border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
@@ -208,15 +257,17 @@
 }
 .landing nav,
 .innerPage nav {
-  background: #efe3d5e6;
-  border: 1px solid var(--line);
+  background: #f5ebe0c9;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid #ffffff99;
   box-shadow:
-    0 8px 24px #45230d16,
+    0 10px 28px #45230d18,
     0 1px 3px #45230d0d,
-    inset 0 1px 0 #ffffff85;
+    inset 0 1px 0 #ffffffcc;
 }
 .innerPage nav {
-  background: #f4ede5f0;
+  background: #f7f1e9d8;
 }
 .scenes {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -290,12 +341,37 @@
     --binding: #ffdbb0;
     --stars: #edb879;
   }
+  .landing .ambient {
+    background:
+      radial-gradient(84% 52% at 20% 78%, #a66c4430 0%, transparent 66%),
+      radial-gradient(74% 48% at 84% 24%, #825d4528 0%, transparent 68%);
+  }
+  .immersive .ambient {
+    background:
+      radial-gradient(96% 62% at 16% 36%, #9f714957 0%, transparent 64%),
+      radial-gradient(88% 58% at 86% 68%, #7d5b424c 0%, transparent 66%),
+      radial-gradient(76% 48% at 54% 50%, #5b493c42 0%, transparent 72%),
+      linear-gradient(180deg, #211a16 0%, #2a211b 48%, #1d1714 100%);
+  }
+  .immersive .ambient::before {
+    opacity: 0.24;
+    filter: blur(52px) saturate(1.35) brightness(0.92);
+  }
+  .immersive .ambient::after {
+    background: linear-gradient(
+      180deg,
+      #1b15129e 0%,
+      #1b151214 22%,
+      #1b151218 72%,
+      #16110ec2 100%
+    );
+  }
   .wallpaper {
     filter: none;
     opacity: 0.46;
   }
   .immersive .wallpaper {
-    opacity: 0.22;
+    opacity: 0.14;
   }
   .storyPrint {
     filter: drop-shadow(0 3px 4px #16080042);
@@ -307,21 +383,25 @@
     color: #804629;
   }
   .landing .entryPoints > button {
-    background: #ffe5cb12;
-    box-shadow: inset 0 1px 0 #ffe5cb1f;
+    background: #fff3e614;
+    border-color: #ffefe024;
+    box-shadow:
+      0 10px 28px #0a050236,
+      inset 0 1px 0 #fff4e826;
   }
   .landing .entryPoints > button[data-due="true"] {
-    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+    border-color: color-mix(in srgb, var(--accent) 40%, #ffefe024);
   }
   .entryArrow {
-    background: #ffe8d31a;
+    background: #ffe8d31e;
   }
   .landing nav,
   .innerPage nav {
-    background: #362820f2;
+    background: #362922cc;
+    border-color: #fff0e21f;
     box-shadow:
-      0 10px 28px #0c060354,
-      inset 0 1px 0 #ffead61a;
+      0 12px 32px #0904025c,
+      inset 0 1px 0 #fff2e424;
   }
   .scenes button span {
     background-color: #392922;
